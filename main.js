@@ -93,6 +93,7 @@ function connectRoom(code, role, mode) {
   G.role = role;
   G.code = cleanCode(code);
   G.myWins = 0; G.theirWins = 0; G.round = 1;
+  G.flightCharges = FLY_CHARGES;
   G.myName = G.myName || loadName();
   G.net = new Net();
   G.net.onmsg = handleMsg;
@@ -312,10 +313,24 @@ $('practiceBtn').onclick = () => {
   G.mode = 'practice'; G.role = 'host';
   G.myName = G.myName || loadName();
   G.myWins = 0; G.theirWins = 0; G.round = 1;
+  G.flightCharges = FLY_CHARGES;
   startPlay();
   newRound((Math.random() * 1e6) | 0, null);
   toast(G.myName ? ('you are ' + G.myName + '. blend in.') : 'find the agent. it is one of them.');
 };
+
+$('replayBtn').onclick = () => {
+  Sound.click();
+  openReplay();
+};
+$('rpClose').onclick = () => { Sound.click(); closeReplay(); };
+$('rpAgain').onclick = (e) => { e.stopPropagation(); Sound.click(); replayAgain(); };
+$('rpCv').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (RP.empty) return;
+  RP.pause = !RP.pause;
+  if (!RP.pause && !RP.raf) RP.raf = requestAnimationFrame(rpLoop);
+});
 
 $('endBack').onclick = () => {
   Sound.click();
@@ -335,6 +350,7 @@ $('nextBtn').onclick = () => {
   }
   if (G.myWins >= 2 || G.theirWins >= 2) {
     G.myWins = 0; G.theirWins = 0; G.round = 1;
+    G.flightCharges = FLY_CHARGES;
   } else {
     G.round++;
   }
@@ -371,6 +387,7 @@ $('muteBtn').textContent = Sound.muted ? '✕' : '♪';
 
 /* ---------------- end screen ---------------- */
 function showEndScreen(winner, reason) {
+  closeReplay();
   const matchOver = G.myWins >= 2 || G.theirWins >= 2;
   let title = '', sub = '';
   if (winner === 'me') {
@@ -516,7 +533,12 @@ PLAY_SURFACES.forEach(el => {
 });
 
 const peckBtn = $('peckBtn');
-function peckOn(e) { e.preventDefault(); G.pecking = true; peckBtn.classList.add('on'); if (G.me && Math.random() < 0.35) Sound.peck(); }
+function peckOn(e) {
+  e.preventDefault();
+  if (G.me && G.me.flying) { toast('land first'); return; }
+  G.pecking = true; peckBtn.classList.add('on');
+  if (G.me && Math.random() < 0.35) Sound.peck();
+}
 function peckOff(e) { e.preventDefault(); G.pecking = false; peckBtn.classList.remove('on'); }
 peckBtn.addEventListener('pointerdown', peckOn);
 peckBtn.addEventListener('pointerup', peckOff);
@@ -638,6 +660,13 @@ document.querySelectorAll('.dbtn').forEach(b => {
   b.addEventListener('lostpointercapture', off);
 });
 
+$('flyBtn').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (!G.me || !G.running) return;
+  Sound.init();
+  toggleFlight();
+});
+
 $('wepBtn').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!G.me || !G.running) return;
@@ -663,6 +692,7 @@ window.addEventListener('keydown', (e) => {
   if (G.screen !== 'play' || !G.me) return;
   if (e.key === ' ') { G.pecking = true; peckBtn.classList.add('on'); }
   if (e.key === 'g') { G.me.gun = !G.me.gun; $('gunBtn').classList.toggle('on', G.me.gun); }
+  if (e.key === 'f' || e.key === 'F') toggleFlight();
   if (e.key === '1' || e.key === '2' || e.key === '3') setWeapon(+e.key - 1);
   if (e.key === 'v' || e.key === 'V') setView(G.view === 'first' ? 'third' : 'first');
 });

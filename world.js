@@ -10,6 +10,13 @@ const TICK = 1 / 60;
 const ROUND_TIME = 90;
 const N_AI = 26;
 
+/* flight: three take-offs for the whole match, ten seconds each. Fast, and
+   visible from every corner of the roof - that is what you pay for it. */
+const FLY_TIME = 10;
+const FLY_CHARGES = 3;
+const FLY_SPEED = 232;
+const FLY_SUS = 30;      /* suspicion per second while airborne */
+
 const PALETTE = [
   { body: '#8b96a3', wing: '#6c7885', head: '#9aa5b1', neck: '#5fa39a' },
   { body: '#79838f', wing: '#5c6672', head: '#8a94a0', neck: '#8a6fa8' },
@@ -155,6 +162,15 @@ function blockedAt(x, y, r, obs) {
     } else if (x > o.x - r && x < o.x + o.w + r && y > o.y - r && y < o.y + o.h + r) return true;
   }
   return false;
+}
+
+/* airborne: over the chimney pots, still on the roof */
+function moveAir(e, dx, dy) {
+  const nx = clamp(e.x + dx, PLAY.x0 + 16, PLAY.x1 - 16);
+  const ny = clamp(e.y + dy, PLAY.y0 + 16, PLAY.y1 - 16);
+  const moved = (nx !== e.x || ny !== e.y);
+  e.x = nx; e.y = ny;
+  return moved;
 }
 
 function moveEnt(e, dx, dy, r) {

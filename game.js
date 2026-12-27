@@ -20,6 +20,8 @@ const G = {
   stationary: 0, lastDir: 0, straightT: 0,
   shotgun: 0,
   botTimer: 0, botTarget: null, botCooldown: 0,
+  flightCharges: FLY_CHARGES,
+  rec: null, spot: null, gunTell: null,
   endInfo: null
 };
 
@@ -29,11 +31,11 @@ const now = () => performance.now() / 1000;
 /* unlimited ammo: the cost of firing is the tell, not the bullet */
 const WEAPONS = [
   { id: 'pistol',  name: 'pistol',    cool: 0.32, pellets: 1, spread: 0.016, speed: 900, life: 1.5,
-    sus: 11, flock: 300, burst: 1, gap: 0,    tell: 1.0 },
+    sus: 11, flock: 300, burst: 1, gap: 0,    tell: 2.0 },
   { id: 'mg',      name: 'machine gun', cool: 0.70, pellets: 1, spread: 0.085, speed: 830, life: 1.2,
-    sus: 4.2, flock: 250, burst: 5, gap: 0.072, tell: 1.8 },
+    sus: 4.2, flock: 250, burst: 5, gap: 0.072, tell: 2.0 },
   { id: 'shotgun', name: 'shotgun',   cool: 0.95, pellets: 7, spread: 0.30,  speed: 780, life: 0.26,
-    sus: 19, flock: 560, burst: 1, gap: 0,    tell: 1.6 }
+    sus: 19, flock: 560, burst: 1, gap: 0,    tell: 2.0 }
 ];
 const wep = p => WEAPONS[(p && p.weapon) || 0];
 
@@ -61,7 +63,8 @@ function makePlayer(x, y, ci, look) {
     x, y, dir: -Math.PI / 2, ci, look: look || randomLook(ci + 1), gun: false, sus: 0, susTotal: 0,
     weapon: 0, fireT: 0, burstLeft: 0, burstT: 0, aimX: 0, aimY: 0, tellT: 0,
     crumbs: 2, alive: true, ph: Math.random() * 6.28,
-    peck: 0, speed: 0, moving: false, muzzle: 0, spookT: 0
+    peck: 0, speed: 0, moving: false, muzzle: 0, spookT: 0,
+    flying: false, flyT: 0, alt: 0, spookCd: 0, susWhy: ''
   };
 }
 
@@ -80,6 +83,8 @@ function newRound(seed, spawns) {
   G.lastDir = -Math.PI / 2;
   G.straightT = 0;
   G.botTimer = 2.2; G.botTarget = null; G.botCooldown = 6;
+  G.spot = null; G.gunTell = null;
+  G.rec = { on: true, t: 0, mine: [], theirs: [], flock: [], ev: [] };
 
   const a = spawns ? spawns[0] : openSpot(null, G.obs, null);
   const b = spawns ? spawns[1] : openSpot(null, G.obs, a);
@@ -112,6 +117,7 @@ function beginOnlineRound(isHost) {
 function endRound(winner, reason) {
   if (!G.running) return;
   G.running = false;
+  if (G.rec) G.rec.on = false;
   G.endInfo = { winner, reason };
   const meWon = winner === 'me';
   if (meWon) { G.myWins++; Sound.win(); } else if (winner === 'them') { G.theirWins++; Sound.lose(); }
@@ -137,6 +143,15 @@ function updateMe(dt) {
   p.spookT = Math.max(0, p.spookT - dt);
   p.fireT = Math.max(0, p.fireT - dt);
   p.tellT = Math.max(0, p.tellT - dt);
+  p.spookCd = Math.max(0, p.spookCd - dt);
+  p.alt = lerp(p.alt || 0, p.flying ? 1 : 0, Math.min(1, dt * 7));
+
+  /* the wings give out on their own after ten seconds */
+  if (p.flying) {
+    p.flyT -= dt;
+    if (p.flyT <= 0) endFlight();
+  }
+
   if (p.burstLeft > 0) {
     p.burstT -= dt;
     while (p.burstLeft > 0 && p.burstT <= 0) {
@@ -148,10 +163,10 @@ function updateMe(dt) {
     }
   }
 
-  const maxSpd = p.gun ? 64 : 108;
+  const maxSpd = p.flying ? FLY_SPEED : (p.gun ? 64 : 108);
   let spd = 0, wantDir = p.dir;
 
-  if (G.pecking) {
+  if (G.pecking && !p.flying) {
     p.peck += dt;
     p.speed = 0;
     p.moving = false;
@@ -168,7 +183,8 @@ function updateMe(dt) {
       }
     }
     if (spd > 0) {
-      moveEnt(p, Math.cos(wantDir) * spd * dt, Math.sin(wantDir) * spd * dt, 12);
+      if (p.flying) moveAir(p, Math.cos(wantDir) * spd * dt, Math.sin(wantDir) * spd * dt);
+      else moveEnt(p, Math.cos(wantDir) * spd * dt, Math.sin(wantDir) * spd * dt, 12);
       if (G.view !== 'first') p.dir = wantDir;
     } else {
       p.moving = false;
@@ -176,36 +192,94 @@ function updateMe(dt) {
     p.speed = spd;
   }
 
-  /* ---- suspicion: the whole game ---- */
-  let d = 0;
-  if (p.gun) d += 30;
+  /* ---- suspicion: the whole game ----
+     Everything a person does that a pigeon would not. The bar is the same
+     number the other player's screen reads, so it is honest: at 70 the roof
+     starts pointing at you, at 100 they get your exact spot. */
+  let d = 0, why = '';
+  if (p.flying) { d += FLY_SUS; why = 'up in the air'; }
+  if (p.gun) { d += 30; if (!p.flying) why = 'gun up'; }
+  if (p.tellT > 0) { d += 45; why = 'you just fired'; }
   const fast = p.speed > 74;
-  if (fast) {
-    const dev = Math.abs(angDiff(p.dir, G.lastDir));
-    if (dev < 0.06) G.straightT += dt; else G.straightT = Math.max(0, G.straightT - dt * 2);
-    if (G.straightT > 0.45) d += 16;
+
+  if (!p.flying) {
+    if (fast) {
+      const dev = Math.abs(angDiff(p.dir, G.lastDir));
+      if (dev < 0.06) G.straightT += dt; else G.straightT = Math.max(0, G.straightT - dt * 2);
+      if (G.straightT > 0.45) { d += 16; if (!why) why = 'walking too straight'; }
+    } else {
+      G.straightT = Math.max(0, G.straightT - dt * 2);
+    }
+    if (p.speed < 5 && !G.pecking) G.stationary += dt; else G.stationary = 0;
+    if (G.stationary > 2.4) { d += 22; why = 'standing still'; }
+    if (G.pecking) d -= 30;
+    else if (!fast) d -= 9;
   } else {
     G.straightT = Math.max(0, G.straightT - dt * 2);
+    G.stationary = 0;
   }
   G.lastDir = p.dir;
 
-  if (p.speed < 5 && !G.pecking) G.stationary += dt; else G.stationary = 0;
-  if (G.stationary > 2.4) d += 22;
-
-  if (G.pecking) d -= 30;
-  else if (!fast) d -= 9;
-
+  p.susWhy = d > 4 ? why : '';
   p.sus = clamp(p.sus + d * dt, 0, 100);
   p.susTotal += Math.max(0, d) * dt;
 
   if (p.sus >= 100) {
-    p.sus = 45;
-    p.spookT = 1.1;
-    Sound.squawk();
-    G.net && G.net.send({ k: 'ev', e: 'spook' });
-    addFx({ t: 'ring', x: p.x, y: p.y, r: 8, max: 120, life: 0.7, color: '#ffd166' });
-    toast('too twitchy — they heard that');
+    if (p.flying) {
+      /* pinned at the top: the beacon stays on you for the whole flight */
+      p.sus = 100;
+      if (p.spookCd <= 0) { p.spookCd = 2.6; revealSpook(p); }
+    } else {
+      p.sus = 45;
+      revealSpook(p);
+    }
   }
+}
+
+/* the moment the roof points at you: your exact spot, on their screen */
+function revealSpook(p) {
+  p.spookT = 1.1;
+  Sound.squawk();
+  addFx({ t: 'ring', x: p.x, y: p.y, r: 8, max: 170, life: 0.85, color: '#e4572e' });
+  if (G.mode !== 'practice') {
+    G.net && G.net.send({ k: 'ev', e: 'spotted', x: Math.round(p.x), y: Math.round(p.y) });
+  } else {
+    G.spot = { x: p.x, y: p.y, t: now() };
+  }
+  recEv('spook', p.x, p.y);
+  toast('too twitchy — they know where you are');
+}
+
+/* ---------------- flight ---------------- */
+function toggleFlight() {
+  const p = G.me;
+  if (!G.running || !p || !p.alive) return;
+  if (p.flying) { endFlight(); return; }
+  if (G.flightCharges <= 0) { toast('no flights left this match'); return; }
+  G.flightCharges--;
+  p.flying = true;
+  p.flyT = FLY_TIME;
+  p.peck = 0;
+  G.pecking = false;
+  if (typeof $ === 'function' && $('peckBtn')) $('peckBtn').classList.remove('on');
+  addFx({ t: 'ring', x: p.x, y: p.y, r: 6, max: 110, life: 0.6, color: '#9be3ff' });
+  recEv('fly', p.x, p.y);
+  Sound.click();
+  toast('up. ten seconds, and everyone can see you');
+  updateHUD();
+}
+
+function endFlight() {
+  const p = G.me;
+  if (!p || !p.flying) return;
+  p.flying = false;
+  p.flyT = 0;
+  if (blockedAt(p.x, p.y, 14, G.obs)) {
+    const s = openSpot(null, G.obs, null);
+    p.x = s.x; p.y = s.y;
+  }
+  addFx({ t: 'puff', x: p.x, y: p.y, life: 0.4, r: 5 });
+  updateHUD();
 }
 
 /* ---------------- bot (practice) ---------------- */
@@ -250,6 +324,7 @@ function updateBot(dt) {
   if (me.speed > 95) noticed += 0.35;
   if (dist(b.x, b.y, me.x, me.y) < 90) noticed += 0.5;
   if (me.spookT > 0) noticed += 1.5;
+  if (me.flying) noticed += 1.4;
 
   if (noticed > 0 && G.botCooldown <= 0 && Math.random() < noticed * dt * 2.2) {
     b.gun = true;
@@ -280,7 +355,11 @@ function fireRound(shooter, owner, tx, ty) {
   if (w.id === 'mg') Sound.mg(); else if (w.id === 'shotgun') Sound.boom(); else Sound.shot();
   scareFlock(shooter.x, shooter.y, w.flock);
   addFx({ t: 'flash', x: shooter.x + Math.cos(base) * 18, y: shooter.y + Math.sin(base) * 18, life: 0.12, dir: base });
-  if (owner === 'me') updateHUD();
+  if (owner === 'me') {
+    G.gunTell = { x: shooter.x, y: shooter.y, t: now() };
+    recEv('shot', shooter.x, shooter.y);
+    updateHUD();
+  }
 }
 
 function updateBullets(dt) {
@@ -386,6 +465,14 @@ function throwCrumbs(tx, ty) {
   updateHUD();
 }
 
+/* ---------------- round recording (for the replay) ---------------- */
+function recEv(kind, x, y) {
+  const R = G.rec;
+  if (!R || !R.on) return;
+  if (R.ev.length > 60) R.ev.shift();
+  R.ev.push([+R.t.toFixed(2), kind, Math.round(x || 0), Math.round(y || 0)]);
+}
+
 /* ---------------- fx ---------------- */
 function addFx(o) { o.t0 = now(); G.fx.push(o); if (G.fx.length > 90) G.fx.shift(); }
 
@@ -398,6 +485,29 @@ function updateFx(dt) {
   G.fx = G.fx.filter(f => (t - f.t0) < (f.life || 0.5));
   for (const c of G.crumbs) c.life -= dt;
   G.crumbs = G.crumbs.filter(c => c.life > 0);
+}
+
+/* ---------------- recording for the replay ----------------
+   A round is 90 s; at 20 samples a second that is 1800 rows per player, which a
+   phone carries without noticing. The replay only ever reads it. */
+function recordTick(dt) {
+  const R = G.rec;
+  if (!R || !R.on) return;
+  R.t += dt;
+  const p = G.me;
+  if (!p) return;
+  if (G.tick % 3 === 0) {
+    R.mine.push([+R.t.toFixed(2), Math.round(p.x), Math.round(p.y), +p.dir.toFixed(2),
+                 p.gun ? 1 : 0, Math.round(p.sus), p.flying ? 1 : 0, p.tellT > 0 ? 1 : 0]);
+    const q = G.them;
+    if (q) R.theirs.push([+R.t.toFixed(2), Math.round(q.x), Math.round(q.y), +q.dir.toFixed(2),
+                          q.gun ? 1 : 0, Math.round(q.sus || 0), q.flying ? 1 : 0, (q.tellT || 0) > 0 ? 1 : 0]);
+  }
+  if (G.tick % 20 === 0) {
+    const pts = [];
+    for (const a of G.flock) if (a.alive) pts.push(Math.round(a.x), Math.round(a.y));
+    R.flock.push([+R.t.toFixed(2), pts]);
+  }
 }
 
 /* ---------------- main loop ---------------- */
@@ -424,6 +534,7 @@ function frame(t) {
 
 function step(dt) {
   G.tick++;
+  recordTick(dt);
   updateMe(dt);
   if (G.mode === 'practice') updateBot(dt);
   if (G.role === 'host' || G.mode === 'practice') {
@@ -431,6 +542,8 @@ function step(dt) {
   }
   updateBullets(dt);
   updateFx(dt);
+  if (G.me) G.me.alt = lerp(G.me.alt || 0, G.me.flying ? 1 : 0, Math.min(1, dt * 7));
+  if (G.them) G.them.alt = lerp(G.them.alt || 0, G.them.flying ? 1 : 0, Math.min(1, dt * 7));
 
   G.timeLeft -= dt;
   if (G.timeLeft <= 0) {
@@ -446,13 +559,14 @@ function step(dt) {
   // net out
   if (G.mode !== 'practice' && G.net && G.tick % 6 === 0) {
     const p = G.me;
-    G.net.send({ k: 'st', x: Math.round(p.x), y: Math.round(p.y), d: +p.dir.toFixed(2), g: p.gun ? 1 : 0, s: Math.round(p.sus), w: p.weapon, c: p.crumbs, lk: p.look, pk: G.pecking ? 1 : 0, mv: p.speed > 10 ? 1 : 0 });
+    G.net.send({ k: 'st', x: Math.round(p.x), y: Math.round(p.y), d: +p.dir.toFixed(2), g: p.gun ? 1 : 0, s: Math.round(p.sus), w: p.weapon, c: p.crumbs, lk: p.look, pk: G.pecking ? 1 : 0, mv: p.speed > 10 ? 1 : 0,
+                 f: p.flying ? 1 : 0, ft: +p.flyT.toFixed(1), tl: p.tellT > 0 ? 1 : 0 });
   }
   if (G.mode !== 'practice' && G.net && G.role === 'host' && G.tick % 6 === 0) {
     const arr = G.flock.map(p => p.alive ? [Math.round(p.x), Math.round(p.y), p.st, +p.dir.toFixed(2)] : 0);
     G.net.send({ k: 'flock', p: arr, t: Math.round(G.timeLeft) });
   }
-  if (G.tick % 30 === 0) updateHUD();
+  if (G.tick % 6 === 0) updateHUD();
 }
 
 /* ---------------- network handling ---------------- */
@@ -497,6 +611,9 @@ function handleMsg(m) {
       if (m.lk) t.look = m.lk;
       t.peckAnim = !!m.pk;
       t.moving = !!m.mv;
+      t.flying = !!m.f;
+      t.flyT = m.ft || 0;
+      if (m.tl) t.tellT = Math.max(t.tellT || 0, 0.2);
       t.x = m.x; t.y = m.y;
       t.dir = m.d;
       break;
@@ -544,11 +661,14 @@ function handleEvent(m) {
     addFx({ t: 'tracer', x: m.x, y: m.y, tx: m.tx, ty: m.ty, life: 0.45 });
     addFx({ t: 'flash', x: m.x, y: m.y, life: 0.12, dir: Math.atan2(m.ty - m.y, m.tx - m.x) });
     scareFlock(m.x, m.y, w.flock);
-    // gunfire gives them away: a blip on your map and a ring on the roof
+    // gunfire gives them away for two whole seconds: a blip on your map, a
+    // ring on the roof, and a halo on the bird itself
+    const tg = G.them;
+    if (tg) { tg.tellT = 2.0; tg.tellX = m.x; tg.tellY = m.y; }
     if (!G.gunTell || now() - G.gunTell.t > 0.35) {
       G.gunTell = { x: m.x, y: m.y, t: now() };
       addFx({ t: 'ring', x: m.x, y: m.y, r: 6, max: 150, life: 0.6, color: '#ff9a6a' });
-    } else { G.gunTell.x = m.x; G.gunTell.y = m.y; }
+    } else { G.gunTell.x = m.x; G.gunTell.y = m.y; G.gunTell.t = now(); }
   } else if (e === 'aihit') {
     if (G.flock[m.i]) { G.flock[m.i].alive = false; }
     addFx({ t: 'feathers', x: m.x, y: m.y, life: 0.8, n: 9 });
@@ -562,6 +682,14 @@ function handleEvent(m) {
       if (G.me) G.me.alive = false;
       endRound(m.w, 'kill');
     }
+  } else if (e === 'spotted') {
+    const t = G.them;
+    if (t) { t.spookT = 1.1; }
+    addFx({ t: 'ring', x: m.x, y: m.y, r: 8, max: 200, life: 1.0, color: '#e4572e' });
+    addFx({ t: 'ping', x: m.x, y: m.y, life: 2.6, color: '#e4572e' });
+    G.spot = { x: m.x, y: m.y, t: now() };
+    Sound.squawk();
+    toast('you heard them — they are twitching');
   } else if (e === 'spook') {
     const t = G.them;
     if (t) { t.spookT = 1.1; addFx({ t: 'ring', x: t.x, y: t.y, r: 8, max: 120, life: 0.7, color: '#ffd166' }); Sound.squawk(); }

@@ -23,7 +23,18 @@
         <button class="iconbtn" id="muteBtn" aria-label="sound">♪</button>
       </div>
     </div>
-    <div class="suspwrap"><div class="suspbar"><i id="suspFill"></i></div><span id="suspLabel">blending in</span></div>
+    <div class="suspwrap" id="suspWrap">
+      <div class="suspTop">
+        <span class="suspName">suspicion</span>
+        <span id="suspLabel">blending in</span>
+        <b id="suspPct">0</b>
+      </div>
+      <div class="suspbar"><i id="suspFill"></i>
+        <div class="suspticks"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></div>
+        <div class="suspthr"></div>
+      </div>
+      <div class="suspwhy" id="suspWhy">you look like a pigeon</div>
+    </div>
     <div class="controls">
       <button class="wepsel" id="wepBtn"><span id="wepName">pistol</span><span class="pips" id="wepPips"><i></i><i></i><i></i></span></button>
       <div class="dpad" id="dpad">
@@ -37,6 +48,7 @@
         <button class="rbtn small" id="cooBtn"><span>coo</span></button>
       </div>
       <div class="rightcol">
+        <button class="rbtn small fly" id="flyBtn"><span>fly</span><b id="flyCount">3</b></button>
         <button class="rbtn small" id="crumbBtn"><span>crumbs</span><b id="crumbCount">2</b></button>
         <button class="rbtn gun" id="gunBtn"><span>gun</span><b class="inf">&#8734;</b></button>
       </div>
@@ -111,9 +123,22 @@
     <div class="endTitle" id="endTitle">—</div>
     <div class="endSub" id="endSub">—</div>
     <div class="endScore" id="endScore">—</div>
+    <button class="big replay" id="replayBtn">how they saw it</button>
     <button class="big" id="nextBtn">next round</button>
     <button class="big ghost" id="endShare">share this round</button>
     <button class="link" id="endBack">leave</button>
+  </div>
+
+  <!-- end-of-round replay: the round as the other player watched it -->
+  <div id="replay" class="hidden">
+    <div class="rpTop">
+      <div class="rpTitle" id="rpTitle">how they saw it</div>
+      <button class="iconbtn" id="rpClose" aria-label="close">&#10005;</button>
+    </div>
+    <div class="rpStage"><canvas id="rpCv"></canvas></div>
+    <div class="rpCap" id="rpCap">you, from their side of the roof</div>
+    <div class="rpBar"><i id="rpProg"></i></div>
+    <div class="rpFoot"><span id="rpTime">0:00</span><button class="link" id="rpAgain">watch again</button><span id="rpWho">their screen</span></div>
   </div>
 
   <div id="conn" class="conn hidden">connecting…</div>
@@ -126,6 +151,7 @@
 <script src="world.js"></script>
 <script src="game.js"></script>
 <script src="render.js"></script>
+<script src="replay.js"></script>
 <script src="main.js"></script>
 <script type="module" src="render3d.js"></script>
 </body>

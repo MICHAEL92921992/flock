@@ -154,24 +154,25 @@ function drawPigeon(p, t, opts) {
   const sc = (p.size || 1) * (opts.scale || 1);
   const px = opts.px !== undefined ? opts.px : p.x;
   const py = opts.py !== undefined ? opts.py : p.y;
-  const peck = p.st === 2 || opts.pecking;
+  const peck = (p.st === 2 || opts.pecking) && !p.flying;
   const hop = p.st === 3;
-  const flap = p.st === 4;
+  const flap = p.st === 4 || !!p.flying;
+  const fly = !!p.flying;
   const bob = hop ? Math.abs(Math.sin(p.ph * 22)) * -5 : 0;
   const peckAmt = peck ? (Math.sin(p.ph * 9) * 0.5 + 0.5) : 0;
 
   g.save();
   g.translate(px, py);
 
-  // shadow
+  // shadow: further away and softer when the bird is up
   g.save();
-  g.fillStyle = 'rgba(50,20,8,.3)';
+  g.fillStyle = fly ? 'rgba(50,20,8,.2)' : 'rgba(50,20,8,.3)';
   g.beginPath();
-  g.ellipse(3, 7 - bob * 0.5, 13 * sc, 7 * sc, 0, 0, 7);
+  g.ellipse(3, 7 - bob * 0.5 + (fly ? 10 : 0), (fly ? 17 : 13) * sc, (fly ? 9 : 7) * sc, 0, 0, 7);
   g.fill();
   g.restore();
 
-  g.translate(0, bob);
+  g.translate(0, bob - (fly ? 26 : 0));
   g.rotate(p.dir + Math.PI / 2);
 
   const wob = (p.moving && !peck) ? Math.sin(p.ph * 11) * 0.13 : 0;
@@ -260,15 +261,32 @@ function drawPigeon(p, t, opts) {
     g.restore();
   }
 
-  // tell: visible to both
-  if (opts.sus >= 70) {
-    const a = 0.55 + Math.sin(t * 8) * 0.35;
+  /* the tell, and it is the same on both screens: once a bird is that twitchy
+     the roof points at it. Firing adds a hot halo for two seconds. */
+  const tellHot = (p.tellT || 0) > 0;
+  if (tellHot) {
+    g.save();
+    g.globalAlpha = 0.55 + Math.sin(t * 22) * 0.2;
+    const rg = g.createRadialGradient(px, py, 2, px, py, 40 * sc);
+    rg.addColorStop(0, 'rgba(255,120,50,.75)');
+    rg.addColorStop(1, 'rgba(255,120,50,0)');
+    g.fillStyle = rg;
+    g.beginPath(); g.arc(px, py, 40 * sc, 0, 7); g.fill();
+    g.restore();
+  }
+  const sus = opts.sus || 0;
+  if (sus >= 70) {
+    const a = 0.5 + Math.sin(t * 8) * 0.4;
+    const hot = sus >= 88;
     g.save();
     g.globalAlpha = a;
-    g.fillStyle = '#ffd166';
+    g.strokeStyle = hot ? '#e4572e' : '#ffd166';
+    g.lineWidth = 2.5;
+    g.beginPath(); g.arc(px, py, (26 + Math.sin(t * 8) * 3) * sc, 0, 7); g.stroke();
+    g.fillStyle = hot ? '#ff7a52' : '#ffd166';
     g.font = 'bold 22px system-ui,sans-serif';
     g.textAlign = 'center';
-    g.fillText('!', px, py - 26 * sc);
+    g.fillText('!', px, py - 30 * sc);
     g.restore();
   }
 }
@@ -480,11 +498,8 @@ function updateHUD() {
 
   const me = G.me;
   if (!me) return;
-  const fill = document.getElementById('suspFill');
-  fill.style.width = me.sus + '%';
-  fill.style.background = me.sus > 70 ? '#e4572e' : me.sus > 40 ? '#ffc46b' : '#8ec07c';
-  const lbl = document.getElementById('suspLabel');
-  lbl.textContent = me.sus > 70 ? 'they can see you' : me.sus > 40 ? 'looking odd' : 'blending in';
+  updateSusHUD(me);
+  updateFlyHUD(me);
 
   document.getElementById('crumbCount').textContent = me.crumbs;
   const wn = document.getElementById('wepName'), pips = document.querySelectorAll('#wepPips i');
@@ -498,4 +513,54 @@ function updateHUD() {
     dots[2].classList.toggle('on', G.theirWins > 0);
     dots[3].classList.toggle('on', G.theirWins > 1);
   }
+}
+
+/* ---------------- suspicion meter ----------------
+   Read at a glance, from across the room: a fill, a word, and the reason the
+   number is moving. The same thresholds the other player's screen uses. */
+function updateSusHUD(me) {
+  const sus = me.sus || 0;
+  const fill = document.getElementById('suspFill');
+  if (!fill) return;
+  fill.style.width = Math.max(0, Math.min(100, sus)).toFixed(1) + '%';
+  fill.style.background = sus > 70 ? '#e4572e' : sus > 40 ? '#ffc46b' : '#8ec07c';
+
+  const wrap = document.getElementById('suspWrap');
+  const lbl = document.getElementById('suspLabel');
+  const pct = document.getElementById('suspPct');
+  const why = document.getElementById('suspWhy');
+
+  const lit = (me.tellT || 0) > 0;
+  const hot = sus >= 70;
+  if (wrap) {
+    wrap.classList.toggle('hot', hot && !lit);
+    wrap.classList.toggle('lit', lit);
+    wrap.classList.toggle('warn', sus >= 40 && sus < 70);
+  }
+  if (lbl) {
+    lbl.textContent = lit ? 'lit up' : hot ? 'they can see you' : sus >= 40 ? 'looking odd' : 'blending in';
+  }
+  if (pct) pct.textContent = String(Math.round(sus));
+  if (why) {
+    why.textContent = lit ? 'a shot gives you away for two seconds'
+      : me.flying ? 'you are up in the air - the whole roof can see you'
+      : me.susWhy ? me.susWhy
+      : 'you look like a pigeon';
+  }
+}
+
+function updateFlyHUD(me) {
+  const btn = document.getElementById('flyBtn');
+  const cnt = document.getElementById('flyCount');
+  if (!btn || !cnt) return;
+  const flying = !!me.flying;
+  btn.classList.toggle('on', flying);
+  btn.classList.toggle('out', !flying && G.flightCharges <= 0);
+  if (flying) {
+    cnt.textContent = Math.max(0, Math.ceil(me.flyT || 0)) + 's';
+  } else {
+    cnt.textContent = G.flightCharges > 0 ? String(G.flightCharges) : '0';
+  }
+  const nm = btn.querySelector('span');
+  if (nm) nm.textContent = flying ? 'land' : 'fly';
 }

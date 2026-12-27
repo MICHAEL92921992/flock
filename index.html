@@ -92,12 +92,35 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #xhair i.r{right:0}
 #xhair b{position:absolute;left:11px;top:11px;width:4px;height:4px;border-radius:50%;background:rgba(255,196,107,.95);box-shadow:0 0 3px rgba(0,0,0,.75)}
 
-.suspwrap{position:absolute;left:14px;right:14px;top:calc(52px + env(safe-area-inset-top));display:flex;align-items:center;gap:9px;
-  padding:5px 11px;border-radius:999px;background:rgba(14,9,6,.55);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
-.suspbar{flex:1 1 auto;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden;min-width:40px}
-.suspbar i{display:block;height:100%;width:0%;border-radius:3px;background:var(--green);transition:width .12s linear,background .2s}
-#suspLabel{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#a89684;flex:0 0 auto;white-space:nowrap;text-align:right}
+.suspwrap{position:absolute;left:12px;right:12px;top:calc(50px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:4px;
+  padding:7px 11px 9px;border-radius:14px;background:rgba(14,9,6,.58);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10);transition:box-shadow .25s ease,background .25s ease}
+.suspTop{display:flex;align-items:center;gap:8px}
+.suspName{font-size:8.5px;letter-spacing:.18em;text-transform:uppercase;color:#8d7a68;flex:1 1 auto;text-align:left}
+#suspLabel{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--green);white-space:nowrap;transition:color .2s}
+#suspPct{font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;color:#f0dcc4;min-width:22px;text-align:right}
+.suspbar{position:relative;height:10px;border-radius:6px;background:rgba(255,255,255,.16);overflow:hidden;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.55)}
+.suspbar i{display:block;height:100%;width:0%;border-radius:6px;background:var(--green);
+  box-shadow:0 0 10px rgba(255,255,255,.18) inset;transition:width .1s linear,background .25s}
+.suspticks{position:absolute;inset:0;display:flex;justify-content:space-between;padding:0 10%;pointer-events:none}
+.suspticks s{width:1px;height:100%;background:rgba(10,7,5,.45)}
+/* where "they can see you" begins: the notch is the rule of the game */
+.suspthr{position:absolute;top:-3px;bottom:-3px;left:70%;width:2px;margin-left:-1px;background:rgba(228,87,46,.95);
+  border-radius:1px;box-shadow:0 0 6px rgba(228,87,46,.7)}
+.suspthr:after{content:'';position:absolute;left:-3px;top:-4px;border-left:4px solid transparent;
+  border-right:4px solid transparent;border-top:5px solid rgba(228,87,46,.95)}
+.suspwhy{font-size:10px;letter-spacing:.03em;color:#bda98f;min-height:12px;line-height:12px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;text-align:left}
+.suspwrap.warn{box-shadow:inset 0 0 0 1px rgba(255,196,107,.5);background:rgba(34,21,10,.72)}
+.suspwrap.warn #suspLabel{color:var(--amber)}
+.suspwrap.hot{box-shadow:inset 0 0 0 1.5px rgba(228,87,46,.9),0 0 16px rgba(228,87,46,.3);animation:hotPulse .95s ease-in-out infinite}
+.suspwrap.hot #suspLabel{color:#ff8a63}
+.suspwrap.lit{background:rgba(60,20,10,.8);box-shadow:inset 0 0 0 1.5px rgba(255,110,60,1),0 0 24px rgba(255,120,60,.55)}
+.suspwrap.lit #suspLabel{color:#ffb08a}
+@keyframes hotPulse{
+  0%,100%{box-shadow:inset 0 0 0 1.5px rgba(228,87,46,.9),0 0 8px rgba(228,87,46,.18)}
+  50%{box-shadow:inset 0 0 0 1.5px rgba(228,87,46,1),0 0 24px rgba(228,87,46,.55)}}
 
 .controls{position:absolute;left:0;right:0;bottom:0;height:170px;padding:0 18px calc(18px + env(safe-area-inset-bottom));
   display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
@@ -114,6 +137,12 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .rbtn.gun{width:104px;height:104px}
 .rbtn.gun.on{background:rgba(228,87,46,.9);color:#fff}
 .rbtn b.inf{background:rgba(255,255,255,.16);font-size:13px;font-weight:800}
+/* flight: three for the match, and the button wears the cost */
+.rbtn.fly{box-shadow:inset 0 0 0 1.5px rgba(155,227,255,.45)}
+.rbtn.fly b{background:rgba(155,227,255,.9);color:#0d2027}
+.rbtn.fly.on{background:rgba(155,227,255,.92);color:#0d2027;box-shadow:inset 0 0 0 1.5px #fff,0 0 18px rgba(155,227,255,.55)}
+.rbtn.fly.out{opacity:.4}
+.rbtn.fly.out b{background:rgba(255,255,255,.18);color:#f4e6d4}
 .wepsel{position:absolute;left:16px;bottom:calc(126px + env(safe-area-inset-bottom));pointer-events:auto;display:flex;align-items:center;gap:9px;
   padding:8px 13px;border-radius:999px;background:rgba(28,20,14,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
   box-shadow:inset 0 0 0 1.2px rgba(255,255,255,.16);font-size:11px;font-weight:800;letter-spacing:.11em;
@@ -193,6 +222,26 @@ body.mode3d #cv{display:none}
 .lobbyStatus{font-size:11.5px;letter-spacing:.06em;color:#8d7a68;min-height:14px}
 .lobbyStatus.warn{color:#ffb27a}
 
+/* ---------- end-of-round replay ---------- */
+#replay{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;
+  background:radial-gradient(120% 90% at 50% 0%,#241a14 0%,#120d0a 60%,#0a0706 100%);
+  padding:calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));gap:10px}
+.rpTop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rpTitle{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#c8a887}
+.rpStage{position:relative;flex:1 1 auto;min-height:0;border-radius:16px;overflow:hidden;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.45)}
+#rpCv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.rpCap{font-size:14px;line-height:1.35;font-weight:700;color:#f0dcc4;min-height:38px;text-align:center;
+  display:flex;align-items:center;justify-content:center}
+.rpCap b{color:var(--amber)}
+.rpBar{height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
+.rpBar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#ffc46b,#e4572e);border-radius:2px}
+.rpFoot{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:#8d7a68}
+.rpFoot .link{margin:0;font-size:11px}
+.big.replay{background:rgba(255,255,255,.08);color:var(--paper);box-shadow:inset 0 0 0 1px rgba(255,196,107,.45)}
+.big.replay:before{content:'\25B6';margin-right:9px;font-size:12px;color:var(--amber)}
+
 </style>
 </head>
 <body>
@@ -210,7 +259,18 @@ body.mode3d #cv{display:none}
         <button class="iconbtn" id="muteBtn" aria-label="sound">♪</button>
       </div>
     </div>
-    <div class="suspwrap"><div class="suspbar"><i id="suspFill"></i></div><span id="suspLabel">blending in</span></div>
+    <div class="suspwrap" id="suspWrap">
+      <div class="suspTop">
+        <span class="suspName">suspicion</span>
+        <span id="suspLabel">blending in</span>
+        <b id="suspPct">0</b>
+      </div>
+      <div class="suspbar"><i id="suspFill"></i>
+        <div class="suspticks"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></div>
+        <div class="suspthr"></div>
+      </div>
+      <div class="suspwhy" id="suspWhy">you look like a pigeon</div>
+    </div>
     <div class="controls">
       <button class="wepsel" id="wepBtn"><span id="wepName">pistol</span><span class="pips" id="wepPips"><i></i><i></i><i></i></span></button>
       <div class="dpad" id="dpad">
@@ -224,6 +284,7 @@ body.mode3d #cv{display:none}
         <button class="rbtn small" id="cooBtn"><span>coo</span></button>
       </div>
       <div class="rightcol">
+        <button class="rbtn small fly" id="flyBtn"><span>fly</span><b id="flyCount">3</b></button>
         <button class="rbtn small" id="crumbBtn"><span>crumbs</span><b id="crumbCount">2</b></button>
         <button class="rbtn gun" id="gunBtn"><span>gun</span><b class="inf">&#8734;</b></button>
       </div>
@@ -298,9 +359,22 @@ body.mode3d #cv{display:none}
     <div class="endTitle" id="endTitle">—</div>
     <div class="endSub" id="endSub">—</div>
     <div class="endScore" id="endScore">—</div>
+    <button class="big replay" id="replayBtn">how they saw it</button>
     <button class="big" id="nextBtn">next round</button>
     <button class="big ghost" id="endShare">share this round</button>
     <button class="link" id="endBack">leave</button>
+  </div>
+
+  <!-- end-of-round replay: the round as the other player watched it -->
+  <div id="replay" class="hidden">
+    <div class="rpTop">
+      <div class="rpTitle" id="rpTitle">how they saw it</div>
+      <button class="iconbtn" id="rpClose" aria-label="close">&#10005;</button>
+    </div>
+    <div class="rpStage"><canvas id="rpCv"></canvas></div>
+    <div class="rpCap" id="rpCap">you, from their side of the roof</div>
+    <div class="rpBar"><i id="rpProg"></i></div>
+    <div class="rpFoot"><span id="rpTime">0:00</span><button class="link" id="rpAgain">watch again</button><span id="rpWho">their screen</span></div>
   </div>
 
   <div id="conn" class="conn hidden">connecting…</div>
@@ -412,6 +486,13 @@ const PLAY = { x0: 40, y0: 100, x1: 680, y1: 1250 };
 const TICK = 1 / 60;
 const ROUND_TIME = 90;
 const N_AI = 26;
+
+/* flight: three take-offs for the whole match, ten seconds each. Fast, and
+   visible from every corner of the roof - that is what you pay for it. */
+const FLY_TIME = 10;
+const FLY_CHARGES = 3;
+const FLY_SPEED = 232;
+const FLY_SUS = 30;      /* suspicion per second while airborne */
 
 const PALETTE = [
   { body: '#8b96a3', wing: '#6c7885', head: '#9aa5b1', neck: '#5fa39a' },
@@ -560,6 +641,15 @@ function blockedAt(x, y, r, obs) {
   return false;
 }
 
+/* airborne: over the chimney pots, still on the roof */
+function moveAir(e, dx, dy) {
+  const nx = clamp(e.x + dx, PLAY.x0 + 16, PLAY.x1 - 16);
+  const ny = clamp(e.y + dy, PLAY.y0 + 16, PLAY.y1 - 16);
+  const moved = (nx !== e.x || ny !== e.y);
+  e.x = nx; e.y = ny;
+  return moved;
+}
+
 function moveEnt(e, dx, dy, r) {
   if (!blockedAt(e.x + dx, e.y + dy, r, G.obs)) { e.x += dx; e.y += dy; return true; }
   if (!blockedAt(e.x + dx, e.y, r, G.obs)) { e.x += dx; return true; }
@@ -688,6 +778,8 @@ const G = {
   stationary: 0, lastDir: 0, straightT: 0,
   shotgun: 0,
   botTimer: 0, botTarget: null, botCooldown: 0,
+  flightCharges: FLY_CHARGES,
+  rec: null, spot: null, gunTell: null,
   endInfo: null
 };
 
@@ -697,11 +789,11 @@ const now = () => performance.now() / 1000;
 /* unlimited ammo: the cost of firing is the tell, not the bullet */
 const WEAPONS = [
   { id: 'pistol',  name: 'pistol',    cool: 0.32, pellets: 1, spread: 0.016, speed: 900, life: 1.5,
-    sus: 11, flock: 300, burst: 1, gap: 0,    tell: 1.0 },
+    sus: 11, flock: 300, burst: 1, gap: 0,    tell: 2.0 },
   { id: 'mg',      name: 'machine gun', cool: 0.70, pellets: 1, spread: 0.085, speed: 830, life: 1.2,
-    sus: 4.2, flock: 250, burst: 5, gap: 0.072, tell: 1.8 },
+    sus: 4.2, flock: 250, burst: 5, gap: 0.072, tell: 2.0 },
   { id: 'shotgun', name: 'shotgun',   cool: 0.95, pellets: 7, spread: 0.30,  speed: 780, life: 0.26,
-    sus: 19, flock: 560, burst: 1, gap: 0,    tell: 1.6 }
+    sus: 19, flock: 560, burst: 1, gap: 0,    tell: 2.0 }
 ];
 const wep = p => WEAPONS[(p && p.weapon) || 0];
 
@@ -729,7 +821,8 @@ function makePlayer(x, y, ci, look) {
     x, y, dir: -Math.PI / 2, ci, look: look || randomLook(ci + 1), gun: false, sus: 0, susTotal: 0,
     weapon: 0, fireT: 0, burstLeft: 0, burstT: 0, aimX: 0, aimY: 0, tellT: 0,
     crumbs: 2, alive: true, ph: Math.random() * 6.28,
-    peck: 0, speed: 0, moving: false, muzzle: 0, spookT: 0
+    peck: 0, speed: 0, moving: false, muzzle: 0, spookT: 0,
+    flying: false, flyT: 0, alt: 0, spookCd: 0, susWhy: ''
   };
 }
 
@@ -748,6 +841,8 @@ function newRound(seed, spawns) {
   G.lastDir = -Math.PI / 2;
   G.straightT = 0;
   G.botTimer = 2.2; G.botTarget = null; G.botCooldown = 6;
+  G.spot = null; G.gunTell = null;
+  G.rec = { on: true, t: 0, mine: [], theirs: [], flock: [], ev: [] };
 
   const a = spawns ? spawns[0] : openSpot(null, G.obs, null);
   const b = spawns ? spawns[1] : openSpot(null, G.obs, a);
@@ -780,6 +875,7 @@ function beginOnlineRound(isHost) {
 function endRound(winner, reason) {
   if (!G.running) return;
   G.running = false;
+  if (G.rec) G.rec.on = false;
   G.endInfo = { winner, reason };
   const meWon = winner === 'me';
   if (meWon) { G.myWins++; Sound.win(); } else if (winner === 'them') { G.theirWins++; Sound.lose(); }
@@ -805,6 +901,15 @@ function updateMe(dt) {
   p.spookT = Math.max(0, p.spookT - dt);
   p.fireT = Math.max(0, p.fireT - dt);
   p.tellT = Math.max(0, p.tellT - dt);
+  p.spookCd = Math.max(0, p.spookCd - dt);
+  p.alt = lerp(p.alt || 0, p.flying ? 1 : 0, Math.min(1, dt * 7));
+
+  /* the wings give out on their own after ten seconds */
+  if (p.flying) {
+    p.flyT -= dt;
+    if (p.flyT <= 0) endFlight();
+  }
+
   if (p.burstLeft > 0) {
     p.burstT -= dt;
     while (p.burstLeft > 0 && p.burstT <= 0) {
@@ -816,10 +921,10 @@ function updateMe(dt) {
     }
   }
 
-  const maxSpd = p.gun ? 64 : 108;
+  const maxSpd = p.flying ? FLY_SPEED : (p.gun ? 64 : 108);
   let spd = 0, wantDir = p.dir;
 
-  if (G.pecking) {
+  if (G.pecking && !p.flying) {
     p.peck += dt;
     p.speed = 0;
     p.moving = false;
@@ -836,7 +941,8 @@ function updateMe(dt) {
       }
     }
     if (spd > 0) {
-      moveEnt(p, Math.cos(wantDir) * spd * dt, Math.sin(wantDir) * spd * dt, 12);
+      if (p.flying) moveAir(p, Math.cos(wantDir) * spd * dt, Math.sin(wantDir) * spd * dt);
+      else moveEnt(p, Math.cos(wantDir) * spd * dt, Math.sin(wantDir) * spd * dt, 12);
       if (G.view !== 'first') p.dir = wantDir;
     } else {
       p.moving = false;
@@ -844,36 +950,94 @@ function updateMe(dt) {
     p.speed = spd;
   }
 
-  /* ---- suspicion: the whole game ---- */
-  let d = 0;
-  if (p.gun) d += 30;
+  /* ---- suspicion: the whole game ----
+     Everything a person does that a pigeon would not. The bar is the same
+     number the other player's screen reads, so it is honest: at 70 the roof
+     starts pointing at you, at 100 they get your exact spot. */
+  let d = 0, why = '';
+  if (p.flying) { d += FLY_SUS; why = 'up in the air'; }
+  if (p.gun) { d += 30; if (!p.flying) why = 'gun up'; }
+  if (p.tellT > 0) { d += 45; why = 'you just fired'; }
   const fast = p.speed > 74;
-  if (fast) {
-    const dev = Math.abs(angDiff(p.dir, G.lastDir));
-    if (dev < 0.06) G.straightT += dt; else G.straightT = Math.max(0, G.straightT - dt * 2);
-    if (G.straightT > 0.45) d += 16;
+
+  if (!p.flying) {
+    if (fast) {
+      const dev = Math.abs(angDiff(p.dir, G.lastDir));
+      if (dev < 0.06) G.straightT += dt; else G.straightT = Math.max(0, G.straightT - dt * 2);
+      if (G.straightT > 0.45) { d += 16; if (!why) why = 'walking too straight'; }
+    } else {
+      G.straightT = Math.max(0, G.straightT - dt * 2);
+    }
+    if (p.speed < 5 && !G.pecking) G.stationary += dt; else G.stationary = 0;
+    if (G.stationary > 2.4) { d += 22; why = 'standing still'; }
+    if (G.pecking) d -= 30;
+    else if (!fast) d -= 9;
   } else {
     G.straightT = Math.max(0, G.straightT - dt * 2);
+    G.stationary = 0;
   }
   G.lastDir = p.dir;
 
-  if (p.speed < 5 && !G.pecking) G.stationary += dt; else G.stationary = 0;
-  if (G.stationary > 2.4) d += 22;
-
-  if (G.pecking) d -= 30;
-  else if (!fast) d -= 9;
-
+  p.susWhy = d > 4 ? why : '';
   p.sus = clamp(p.sus + d * dt, 0, 100);
   p.susTotal += Math.max(0, d) * dt;
 
   if (p.sus >= 100) {
-    p.sus = 45;
-    p.spookT = 1.1;
-    Sound.squawk();
-    G.net && G.net.send({ k: 'ev', e: 'spook' });
-    addFx({ t: 'ring', x: p.x, y: p.y, r: 8, max: 120, life: 0.7, color: '#ffd166' });
-    toast('too twitchy — they heard that');
+    if (p.flying) {
+      /* pinned at the top: the beacon stays on you for the whole flight */
+      p.sus = 100;
+      if (p.spookCd <= 0) { p.spookCd = 2.6; revealSpook(p); }
+    } else {
+      p.sus = 45;
+      revealSpook(p);
+    }
   }
+}
+
+/* the moment the roof points at you: your exact spot, on their screen */
+function revealSpook(p) {
+  p.spookT = 1.1;
+  Sound.squawk();
+  addFx({ t: 'ring', x: p.x, y: p.y, r: 8, max: 170, life: 0.85, color: '#e4572e' });
+  if (G.mode !== 'practice') {
+    G.net && G.net.send({ k: 'ev', e: 'spotted', x: Math.round(p.x), y: Math.round(p.y) });
+  } else {
+    G.spot = { x: p.x, y: p.y, t: now() };
+  }
+  recEv('spook', p.x, p.y);
+  toast('too twitchy — they know where you are');
+}
+
+/* ---------------- flight ---------------- */
+function toggleFlight() {
+  const p = G.me;
+  if (!G.running || !p || !p.alive) return;
+  if (p.flying) { endFlight(); return; }
+  if (G.flightCharges <= 0) { toast('no flights left this match'); return; }
+  G.flightCharges--;
+  p.flying = true;
+  p.flyT = FLY_TIME;
+  p.peck = 0;
+  G.pecking = false;
+  if (typeof $ === 'function' && $('peckBtn')) $('peckBtn').classList.remove('on');
+  addFx({ t: 'ring', x: p.x, y: p.y, r: 6, max: 110, life: 0.6, color: '#9be3ff' });
+  recEv('fly', p.x, p.y);
+  Sound.click();
+  toast('up. ten seconds, and everyone can see you');
+  updateHUD();
+}
+
+function endFlight() {
+  const p = G.me;
+  if (!p || !p.flying) return;
+  p.flying = false;
+  p.flyT = 0;
+  if (blockedAt(p.x, p.y, 14, G.obs)) {
+    const s = openSpot(null, G.obs, null);
+    p.x = s.x; p.y = s.y;
+  }
+  addFx({ t: 'puff', x: p.x, y: p.y, life: 0.4, r: 5 });
+  updateHUD();
 }
 
 /* ---------------- bot (practice) ---------------- */
@@ -918,6 +1082,7 @@ function updateBot(dt) {
   if (me.speed > 95) noticed += 0.35;
   if (dist(b.x, b.y, me.x, me.y) < 90) noticed += 0.5;
   if (me.spookT > 0) noticed += 1.5;
+  if (me.flying) noticed += 1.4;
 
   if (noticed > 0 && G.botCooldown <= 0 && Math.random() < noticed * dt * 2.2) {
     b.gun = true;
@@ -948,7 +1113,11 @@ function fireRound(shooter, owner, tx, ty) {
   if (w.id === 'mg') Sound.mg(); else if (w.id === 'shotgun') Sound.boom(); else Sound.shot();
   scareFlock(shooter.x, shooter.y, w.flock);
   addFx({ t: 'flash', x: shooter.x + Math.cos(base) * 18, y: shooter.y + Math.sin(base) * 18, life: 0.12, dir: base });
-  if (owner === 'me') updateHUD();
+  if (owner === 'me') {
+    G.gunTell = { x: shooter.x, y: shooter.y, t: now() };
+    recEv('shot', shooter.x, shooter.y);
+    updateHUD();
+  }
 }
 
 function updateBullets(dt) {
@@ -1054,6 +1223,14 @@ function throwCrumbs(tx, ty) {
   updateHUD();
 }
 
+/* ---------------- round recording (for the replay) ---------------- */
+function recEv(kind, x, y) {
+  const R = G.rec;
+  if (!R || !R.on) return;
+  if (R.ev.length > 60) R.ev.shift();
+  R.ev.push([+R.t.toFixed(2), kind, Math.round(x || 0), Math.round(y || 0)]);
+}
+
 /* ---------------- fx ---------------- */
 function addFx(o) { o.t0 = now(); G.fx.push(o); if (G.fx.length > 90) G.fx.shift(); }
 
@@ -1066,6 +1243,29 @@ function updateFx(dt) {
   G.fx = G.fx.filter(f => (t - f.t0) < (f.life || 0.5));
   for (const c of G.crumbs) c.life -= dt;
   G.crumbs = G.crumbs.filter(c => c.life > 0);
+}
+
+/* ---------------- recording for the replay ----------------
+   A round is 90 s; at 20 samples a second that is 1800 rows per player, which a
+   phone carries without noticing. The replay only ever reads it. */
+function recordTick(dt) {
+  const R = G.rec;
+  if (!R || !R.on) return;
+  R.t += dt;
+  const p = G.me;
+  if (!p) return;
+  if (G.tick % 3 === 0) {
+    R.mine.push([+R.t.toFixed(2), Math.round(p.x), Math.round(p.y), +p.dir.toFixed(2),
+                 p.gun ? 1 : 0, Math.round(p.sus), p.flying ? 1 : 0, p.tellT > 0 ? 1 : 0]);
+    const q = G.them;
+    if (q) R.theirs.push([+R.t.toFixed(2), Math.round(q.x), Math.round(q.y), +q.dir.toFixed(2),
+                          q.gun ? 1 : 0, Math.round(q.sus || 0), q.flying ? 1 : 0, (q.tellT || 0) > 0 ? 1 : 0]);
+  }
+  if (G.tick % 20 === 0) {
+    const pts = [];
+    for (const a of G.flock) if (a.alive) pts.push(Math.round(a.x), Math.round(a.y));
+    R.flock.push([+R.t.toFixed(2), pts]);
+  }
 }
 
 /* ---------------- main loop ---------------- */
@@ -1092,6 +1292,7 @@ function frame(t) {
 
 function step(dt) {
   G.tick++;
+  recordTick(dt);
   updateMe(dt);
   if (G.mode === 'practice') updateBot(dt);
   if (G.role === 'host' || G.mode === 'practice') {
@@ -1099,6 +1300,8 @@ function step(dt) {
   }
   updateBullets(dt);
   updateFx(dt);
+  if (G.me) G.me.alt = lerp(G.me.alt || 0, G.me.flying ? 1 : 0, Math.min(1, dt * 7));
+  if (G.them) G.them.alt = lerp(G.them.alt || 0, G.them.flying ? 1 : 0, Math.min(1, dt * 7));
 
   G.timeLeft -= dt;
   if (G.timeLeft <= 0) {
@@ -1114,13 +1317,14 @@ function step(dt) {
   // net out
   if (G.mode !== 'practice' && G.net && G.tick % 6 === 0) {
     const p = G.me;
-    G.net.send({ k: 'st', x: Math.round(p.x), y: Math.round(p.y), d: +p.dir.toFixed(2), g: p.gun ? 1 : 0, s: Math.round(p.sus), w: p.weapon, c: p.crumbs, lk: p.look, pk: G.pecking ? 1 : 0, mv: p.speed > 10 ? 1 : 0 });
+    G.net.send({ k: 'st', x: Math.round(p.x), y: Math.round(p.y), d: +p.dir.toFixed(2), g: p.gun ? 1 : 0, s: Math.round(p.sus), w: p.weapon, c: p.crumbs, lk: p.look, pk: G.pecking ? 1 : 0, mv: p.speed > 10 ? 1 : 0,
+                 f: p.flying ? 1 : 0, ft: +p.flyT.toFixed(1), tl: p.tellT > 0 ? 1 : 0 });
   }
   if (G.mode !== 'practice' && G.net && G.role === 'host' && G.tick % 6 === 0) {
     const arr = G.flock.map(p => p.alive ? [Math.round(p.x), Math.round(p.y), p.st, +p.dir.toFixed(2)] : 0);
     G.net.send({ k: 'flock', p: arr, t: Math.round(G.timeLeft) });
   }
-  if (G.tick % 30 === 0) updateHUD();
+  if (G.tick % 6 === 0) updateHUD();
 }
 
 /* ---------------- network handling ---------------- */
@@ -1165,6 +1369,9 @@ function handleMsg(m) {
       if (m.lk) t.look = m.lk;
       t.peckAnim = !!m.pk;
       t.moving = !!m.mv;
+      t.flying = !!m.f;
+      t.flyT = m.ft || 0;
+      if (m.tl) t.tellT = Math.max(t.tellT || 0, 0.2);
       t.x = m.x; t.y = m.y;
       t.dir = m.d;
       break;
@@ -1212,11 +1419,14 @@ function handleEvent(m) {
     addFx({ t: 'tracer', x: m.x, y: m.y, tx: m.tx, ty: m.ty, life: 0.45 });
     addFx({ t: 'flash', x: m.x, y: m.y, life: 0.12, dir: Math.atan2(m.ty - m.y, m.tx - m.x) });
     scareFlock(m.x, m.y, w.flock);
-    // gunfire gives them away: a blip on your map and a ring on the roof
+    // gunfire gives them away for two whole seconds: a blip on your map, a
+    // ring on the roof, and a halo on the bird itself
+    const tg = G.them;
+    if (tg) { tg.tellT = 2.0; tg.tellX = m.x; tg.tellY = m.y; }
     if (!G.gunTell || now() - G.gunTell.t > 0.35) {
       G.gunTell = { x: m.x, y: m.y, t: now() };
       addFx({ t: 'ring', x: m.x, y: m.y, r: 6, max: 150, life: 0.6, color: '#ff9a6a' });
-    } else { G.gunTell.x = m.x; G.gunTell.y = m.y; }
+    } else { G.gunTell.x = m.x; G.gunTell.y = m.y; G.gunTell.t = now(); }
   } else if (e === 'aihit') {
     if (G.flock[m.i]) { G.flock[m.i].alive = false; }
     addFx({ t: 'feathers', x: m.x, y: m.y, life: 0.8, n: 9 });
@@ -1230,6 +1440,14 @@ function handleEvent(m) {
       if (G.me) G.me.alive = false;
       endRound(m.w, 'kill');
     }
+  } else if (e === 'spotted') {
+    const t = G.them;
+    if (t) { t.spookT = 1.1; }
+    addFx({ t: 'ring', x: m.x, y: m.y, r: 8, max: 200, life: 1.0, color: '#e4572e' });
+    addFx({ t: 'ping', x: m.x, y: m.y, life: 2.6, color: '#e4572e' });
+    G.spot = { x: m.x, y: m.y, t: now() };
+    Sound.squawk();
+    toast('you heard them — they are twitching');
   } else if (e === 'spook') {
     const t = G.them;
     if (t) { t.spookT = 1.1; addFx({ t: 'ring', x: t.x, y: t.y, r: 8, max: 120, life: 0.7, color: '#ffd166' }); Sound.squawk(); }
@@ -1394,24 +1612,25 @@ function drawPigeon(p, t, opts) {
   const sc = (p.size || 1) * (opts.scale || 1);
   const px = opts.px !== undefined ? opts.px : p.x;
   const py = opts.py !== undefined ? opts.py : p.y;
-  const peck = p.st === 2 || opts.pecking;
+  const peck = (p.st === 2 || opts.pecking) && !p.flying;
   const hop = p.st === 3;
-  const flap = p.st === 4;
+  const flap = p.st === 4 || !!p.flying;
+  const fly = !!p.flying;
   const bob = hop ? Math.abs(Math.sin(p.ph * 22)) * -5 : 0;
   const peckAmt = peck ? (Math.sin(p.ph * 9) * 0.5 + 0.5) : 0;
 
   g.save();
   g.translate(px, py);
 
-  // shadow
+  // shadow: further away and softer when the bird is up
   g.save();
-  g.fillStyle = 'rgba(50,20,8,.3)';
+  g.fillStyle = fly ? 'rgba(50,20,8,.2)' : 'rgba(50,20,8,.3)';
   g.beginPath();
-  g.ellipse(3, 7 - bob * 0.5, 13 * sc, 7 * sc, 0, 0, 7);
+  g.ellipse(3, 7 - bob * 0.5 + (fly ? 10 : 0), (fly ? 17 : 13) * sc, (fly ? 9 : 7) * sc, 0, 0, 7);
   g.fill();
   g.restore();
 
-  g.translate(0, bob);
+  g.translate(0, bob - (fly ? 26 : 0));
   g.rotate(p.dir + Math.PI / 2);
 
   const wob = (p.moving && !peck) ? Math.sin(p.ph * 11) * 0.13 : 0;
@@ -1500,15 +1719,32 @@ function drawPigeon(p, t, opts) {
     g.restore();
   }
 
-  // tell: visible to both
-  if (opts.sus >= 70) {
-    const a = 0.55 + Math.sin(t * 8) * 0.35;
+  /* the tell, and it is the same on both screens: once a bird is that twitchy
+     the roof points at it. Firing adds a hot halo for two seconds. */
+  const tellHot = (p.tellT || 0) > 0;
+  if (tellHot) {
+    g.save();
+    g.globalAlpha = 0.55 + Math.sin(t * 22) * 0.2;
+    const rg = g.createRadialGradient(px, py, 2, px, py, 40 * sc);
+    rg.addColorStop(0, 'rgba(255,120,50,.75)');
+    rg.addColorStop(1, 'rgba(255,120,50,0)');
+    g.fillStyle = rg;
+    g.beginPath(); g.arc(px, py, 40 * sc, 0, 7); g.fill();
+    g.restore();
+  }
+  const sus = opts.sus || 0;
+  if (sus >= 70) {
+    const a = 0.5 + Math.sin(t * 8) * 0.4;
+    const hot = sus >= 88;
     g.save();
     g.globalAlpha = a;
-    g.fillStyle = '#ffd166';
+    g.strokeStyle = hot ? '#e4572e' : '#ffd166';
+    g.lineWidth = 2.5;
+    g.beginPath(); g.arc(px, py, (26 + Math.sin(t * 8) * 3) * sc, 0, 7); g.stroke();
+    g.fillStyle = hot ? '#ff7a52' : '#ffd166';
     g.font = 'bold 22px system-ui,sans-serif';
     g.textAlign = 'center';
-    g.fillText('!', px, py - 26 * sc);
+    g.fillText('!', px, py - 30 * sc);
     g.restore();
   }
 }
@@ -1720,11 +1956,8 @@ function updateHUD() {
 
   const me = G.me;
   if (!me) return;
-  const fill = document.getElementById('suspFill');
-  fill.style.width = me.sus + '%';
-  fill.style.background = me.sus > 70 ? '#e4572e' : me.sus > 40 ? '#ffc46b' : '#8ec07c';
-  const lbl = document.getElementById('suspLabel');
-  lbl.textContent = me.sus > 70 ? 'they can see you' : me.sus > 40 ? 'looking odd' : 'blending in';
+  updateSusHUD(me);
+  updateFlyHUD(me);
 
   document.getElementById('crumbCount').textContent = me.crumbs;
   const wn = document.getElementById('wepName'), pips = document.querySelectorAll('#wepPips i');
@@ -1739,6 +1972,450 @@ function updateHUD() {
     dots[3].classList.toggle('on', G.theirWins > 1);
   }
 }
+
+/* ---------------- suspicion meter ----------------
+   Read at a glance, from across the room: a fill, a word, and the reason the
+   number is moving. The same thresholds the other player's screen uses. */
+function updateSusHUD(me) {
+  const sus = me.sus || 0;
+  const fill = document.getElementById('suspFill');
+  if (!fill) return;
+  fill.style.width = Math.max(0, Math.min(100, sus)).toFixed(1) + '%';
+  fill.style.background = sus > 70 ? '#e4572e' : sus > 40 ? '#ffc46b' : '#8ec07c';
+
+  const wrap = document.getElementById('suspWrap');
+  const lbl = document.getElementById('suspLabel');
+  const pct = document.getElementById('suspPct');
+  const why = document.getElementById('suspWhy');
+
+  const lit = (me.tellT || 0) > 0;
+  const hot = sus >= 70;
+  if (wrap) {
+    wrap.classList.toggle('hot', hot && !lit);
+    wrap.classList.toggle('lit', lit);
+    wrap.classList.toggle('warn', sus >= 40 && sus < 70);
+  }
+  if (lbl) {
+    lbl.textContent = lit ? 'lit up' : hot ? 'they can see you' : sus >= 40 ? 'looking odd' : 'blending in';
+  }
+  if (pct) pct.textContent = String(Math.round(sus));
+  if (why) {
+    why.textContent = lit ? 'a shot gives you away for two seconds'
+      : me.flying ? 'you are up in the air - the whole roof can see you'
+      : me.susWhy ? me.susWhy
+      : 'you look like a pigeon';
+  }
+}
+
+function updateFlyHUD(me) {
+  const btn = document.getElementById('flyBtn');
+  const cnt = document.getElementById('flyCount');
+  if (!btn || !cnt) return;
+  const flying = !!me.flying;
+  btn.classList.toggle('on', flying);
+  btn.classList.toggle('out', !flying && G.flightCharges <= 0);
+  if (flying) {
+    cnt.textContent = Math.max(0, Math.ceil(me.flyT || 0)) + 's';
+  } else {
+    cnt.textContent = G.flightCharges > 0 ? String(G.flightCharges) : '0';
+  }
+  const nm = btn.querySelector('span');
+  if (nm) nm.textContent = flying ? 'land' : 'fly';
+}
+
+</script>
+<script>
+'use strict';
+
+/* replay.js — the round as the other player watched it.
+   Read-only over G.rec: game.js records 20 samples a second of both birds, the
+   flock at 3 a second, and the moments worth pointing at. The camera follows the
+   opponent, so what you see is the roof from their side of it, with the tell
+   that gave you away drawn exactly as their screen drew it. */
+
+const RP = {
+  on: false, t: 0, t0: 0, t1: 1, dur: 1, pause: false, raf: 0,
+  cv: null, g: null, dpr: 1, give: null, speed: 1.7, cap: '', last: 0, empty: false
+};
+
+function rpRow(a) {
+  return { x: a[1], y: a[2], dir: a[3], gun: a[4], sus: a[5], fly: a[6], tell: a[7] };
+}
+
+function rpSample(arr, t) {
+  if (!arr || !arr.length) return null;
+  const n = arr.length;
+  if (t <= arr[0][0]) return rpRow(arr[0]);
+  if (t >= arr[n - 1][0]) return rpRow(arr[n - 1]);
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (arr[m][0] <= t) lo = m; else hi = m;
+  }
+  const a = arr[lo], b = arr[hi];
+  const k = (t - a[0]) / Math.max(1e-4, b[0] - a[0]);
+  return {
+    x: a[1] + (b[1] - a[1]) * k,
+    y: a[2] + (b[2] - a[2]) * k,
+    dir: a[3] + angDiff(b[3], a[3]) * k,
+    gun: a[4], sus: a[5] + (b[5] - a[5]) * k, fly: a[6], tell: a[7]
+  };
+}
+
+function rpFlock(t) {
+  const F = (G.rec && G.rec.flock) || [];
+  let best = null;
+  for (let i = 0; i < F.length; i++) { if (F[i][0] <= t) best = F[i]; else break; }
+  return best ? best[1] : null;
+}
+
+/* ---------------- open / close ---------------- */
+function openReplay() {
+  const el = document.getElementById('replay');
+  if (!el) return;
+  const R = G.rec;
+  const dur = (R && R.mine && R.mine.length) ? R.mine[R.mine.length - 1][0] : 0;
+
+  RP.on = true;
+  RP.pause = false;
+  RP.empty = dur < 2.5;
+  RP.cv = document.getElementById('rpCv');
+  RP.g = RP.cv ? RP.cv.getContext('2d') : null;
+  rpResize();
+
+  let peak = null;
+  if (R && R.mine) for (const r of R.mine) if (!peak || r[5] > peak[5]) peak = r;
+  RP.give = (peak && peak[5] >= 55) ? peak[0] : null;
+
+  RP.dur = dur;
+  if (RP.give !== null) {
+    RP.t0 = Math.max(0, RP.give - 12);
+    RP.t1 = Math.min(dur, RP.give + 7);
+  } else {
+    RP.t0 = Math.max(0, dur - 16);
+    RP.t1 = dur;
+  }
+  if (RP.t1 - RP.t0 < 4) { RP.t0 = Math.max(0, dur - 12); RP.t1 = dur; }
+  RP.t = RP.t0;
+
+  const title = document.getElementById('rpTitle');
+  if (title) title.textContent = RP.empty ? 'how they saw it' : (RP.give !== null ? 'the moment you stood out' : 'you, from their side');
+
+  el.classList.remove('hidden');
+  rpCapSet(RP.empty ? 'this round ended before there was anything to watch' : '');
+  if (RP.raf) cancelAnimationFrame(RP.raf);
+  RP.last = 0;
+  if (!RP.empty) RP.raf = requestAnimationFrame(rpLoop);
+  else rpDraw();
+}
+
+function closeReplay() {
+  RP.on = false;
+  if (RP.raf) { cancelAnimationFrame(RP.raf); RP.raf = 0; }
+  const el = document.getElementById('replay');
+  if (el) el.classList.add('hidden');
+}
+
+function replayAgain() {
+  RP.t = RP.t0;
+  RP.pause = false;
+  RP.last = 0;
+  if (!RP.raf && !RP.empty) RP.raf = requestAnimationFrame(rpLoop);
+}
+
+function rpResize() {
+  const cv = RP.cv;
+  if (!cv) return;
+  const stage = cv.parentElement;
+  const w = Math.max(200, stage ? stage.clientWidth : 320);
+  const h = Math.max(160, stage ? stage.clientHeight : 260);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.floor(w * dpr);
+  cv.height = Math.floor(h * dpr);
+  cv.style.width = w + 'px';
+  cv.style.height = h + 'px';
+  RP.dpr = dpr;
+}
+
+/* ---------------- loop ---------------- */
+function rpLoop(ts) {
+  if (!RP.on) return;
+  const dt = RP.last ? Math.min(0.1, (ts - RP.last) / 1000) : 0;
+  RP.last = ts;
+  if (!RP.pause) {
+    const nearGive = RP.give !== null && RP.t > RP.give - 1.4 && RP.t < RP.give + 1.1;
+    RP.t += dt * (nearGive ? 0.42 : RP.speed);
+    if (RP.t >= RP.t1) { RP.t = RP.t1; RP.pause = true; }
+  }
+  rpDraw();
+  if (RP.on) RP.raf = requestAnimationFrame(rpLoop);
+}
+
+/* ---------------- drawing ---------------- */
+function rpBird(g, X, Y, dir, look, s, o) {
+  o = o || {};
+  const pal = PALETTE[((look && look.p) || 0) % PALETTE.length];
+  g.save();
+  g.translate(X, Y);
+  g.fillStyle = 'rgba(50,20,8,.3)';
+  g.beginPath(); g.ellipse(3 * s, 7 * s, 13 * s, 7 * s, 0, 0, 7); g.fill();
+  if (o.fly) g.translate(0, -16 * s);
+  g.rotate(dir + Math.PI / 2);
+
+  g.fillStyle = pal.wing;
+  g.beginPath(); g.moveTo(-6 * s, 10 * s); g.lineTo(0, 24 * s); g.lineTo(6 * s, 10 * s); g.closePath(); g.fill();
+  const ws = o.fly ? 1.85 : 1;
+  g.beginPath(); g.ellipse(-8 * s * ws, 1 * s, 4.6 * s, 10 * s, -0.16, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(8 * s * ws, 1 * s, 4.6 * s, 10 * s, 0.16, 0, 7); g.fill();
+
+  g.fillStyle = pal.body;
+  g.beginPath(); g.ellipse(0, 0, 12.4 * s, 16.6 * s, 0, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(26,20,28,.5)'; g.lineWidth = Math.max(1, 1.7 * s); g.stroke();
+
+  g.fillStyle = pal.head;
+  g.beginPath(); g.arc(0, -13 * s, 8.1 * s, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(26,20,28,.45)'; g.lineWidth = Math.max(0.8, 1.5 * s); g.stroke();
+
+  g.fillStyle = pal.neck; g.globalAlpha = 0.5;
+  g.beginPath(); g.ellipse(0, -7 * s, 5.4 * s, 3.4 * s, 0, 0, 7); g.fill();
+  g.globalAlpha = 1;
+
+  g.fillStyle = '#e8a24a';
+  g.beginPath(); g.moveTo(0, -19 * s); g.lineTo(-2.6 * s, -25.5 * s); g.lineTo(2.6 * s, -25.5 * s); g.closePath(); g.fill();
+
+  g.fillStyle = '#20242c';
+  g.beginPath(); g.arc(-3.4 * s, -15.4 * s, 1.5 * s, 0, 7); g.fill();
+  g.beginPath(); g.arc(3.4 * s, -15.4 * s, 1.5 * s, 0, 7); g.fill();
+
+  if (o.gun) {
+    g.fillStyle = '#15161a';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(-6.2 * s, -17.6 * s, 12.4 * s, 4.6 * s, 1.6 * s);
+    else g.rect(-6.2 * s, -17.6 * s, 12.4 * s, 4.6 * s);
+    g.fill();
+  }
+  g.restore();
+}
+
+function rpLabel(g, X, Y, txt, col, s) {
+  g.save();
+  g.font = '800 ' + Math.max(8, 10 * s) + 'px system-ui,sans-serif';
+  g.textAlign = 'center';
+  g.fillStyle = 'rgba(10,7,5,.55)';
+  const w = g.measureText(txt).width + 10;
+  if (g.roundRect) { g.beginPath(); g.roundRect(X - w / 2, Y - 8, w, 14, 7); g.fill(); }
+  g.fillStyle = col;
+  g.fillText(txt, X, Y + 2);
+  g.restore();
+}
+
+function rpDraw() {
+  const cv = RP.cv, g = RP.g;
+  if (!cv || !g) return;
+  const W = cv.width / RP.dpr, H = cv.height / RP.dpr;
+  g.setTransform(RP.dpr, 0, 0, RP.dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#140c08';
+  g.fillRect(0, 0, W, H);
+  if (RP.empty) {
+    g.fillStyle = 'rgba(255,255,255,.35)';
+    g.font = '600 13px system-ui,sans-serif';
+    g.textAlign = 'center';
+    g.fillText('no round to replay', W / 2, H / 2);
+    return;
+  }
+
+  const R = G.rec;
+  const t = RP.t;
+  const me = rpSample(R.mine, t);
+  const th = rpSample(R.theirs, t);
+  if (!me) return;
+
+  /* camera: theirs, pulled just enough to keep you in the frame */
+  let cx, cy, vw;
+  if (th) {
+    const dx = me.x - th.x, dy = me.y - th.y;
+    vw = Math.max(340, Math.abs(dx) * 2.5, Math.abs(dy) * 2.5);
+    cx = th.x + dx * 0.42;
+    cy = th.y + dy * 0.42;
+  } else { vw = 400; cx = me.x; cy = me.y; }
+  const vh = vw * (H / W);
+  cx = clamp(cx, Math.min(vw / 2, 360), Math.max(720 - vw / 2, 360));
+  cy = clamp(cy, Math.min(vh / 2, 725), Math.max(1450 - vh / 2, 725));
+  const s = W / vw;
+  const X = x => (x - cx) * s + W / 2;
+  const Y = y => (y - cy) * s + H / 2;
+
+  /* the roof */
+  if (roofCache) g.drawImage(roofCache, cx - vw / 2, cy - vh / 2, vw, vh, 0, 0, W, H);
+  else { g.fillStyle = '#a25b3e'; g.fillRect(0, 0, W, H); }
+
+  /* the playable slab, so it reads as the same roof */
+  g.save();
+  g.strokeStyle = 'rgba(30,15,8,.45)';
+  g.lineWidth = Math.max(3, 20 * s);
+  g.strokeRect(X(PLAY.x0), Y(PLAY.y0), (PLAY.x1 - PLAY.x0) * s, (PLAY.y1 - PLAY.y0) * s);
+  g.restore();
+
+  /* props */
+  for (const o of G.obs) {
+    if (o.t === 'c') {
+      g.fillStyle = 'rgba(40,15,5,.28)';
+      g.beginPath(); g.ellipse(X(o.x) + 5, Y(o.y) + 6, o.r * s, o.r * s, 0, 0, 7); g.fill();
+      g.fillStyle = '#7e8891';
+      g.beginPath(); g.arc(X(o.x), Y(o.y), o.r * s, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = Math.max(1, 3 * s);
+      g.beginPath(); g.arc(X(o.x), Y(o.y), (o.r - 8) * s, 0, 7); g.stroke();
+    } else {
+      g.fillStyle = 'rgba(40,15,5,.26)';
+      g.fillRect(X(o.x) + 4, Y(o.y) + 5, o.w * s, o.h * s);
+      g.fillStyle = o.kind === 'chimney' ? '#8d5a44' : o.kind === 'ac' ? '#a8b0b6' : o.kind === 'vent' ? '#6f6a63' : '#5f7d88';
+      g.fillRect(X(o.x), Y(o.y), o.w * s, o.h * s);
+    }
+  }
+
+  /* the flock: the thing you were hiding in */
+  const pts = rpFlock(t);
+  if (pts) {
+    g.fillStyle = 'rgba(215,220,230,.55)';
+    for (let i = 0; i < pts.length; i += 2) {
+      g.beginPath();
+      g.ellipse(X(pts[i]), Y(pts[i + 1]), 7 * s, 9 * s, 0, 0, 7);
+      g.fill();
+    }
+  }
+
+  /* their cone of view: what their screen was pointed at */
+  if (th) {
+    const px0 = X(th.x), py0 = Y(th.y);
+    const a0 = th.dir - 0.52, a1 = th.dir + 0.52;
+    const rad = Math.min(W, H) * 0.62;
+    const grd = g.createRadialGradient(px0, py0, 4, px0, py0, rad);
+    grd.addColorStop(0, 'rgba(255,240,210,.22)');
+    grd.addColorStop(1, 'rgba(255,240,210,0)');
+    g.save();
+    g.fillStyle = grd;
+    g.beginPath();
+    g.moveTo(px0, py0);
+    g.arc(px0, py0, rad, a0, a1);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+
+  /* events near this instant */
+  for (const e of R.ev) {
+    const age = t - e[0];
+    if (age < 0 || age > 0.55) continue;
+    const k = 1 - age / 0.55;
+    const ex = X(e[2]), ey = Y(e[3]);
+    if (e[1] === 'shot' || e[1] === 'spook') {
+      g.save();
+      g.globalAlpha = k;
+      g.strokeStyle = e[1] === 'shot' ? '#ffd166' : '#e4572e';
+      g.lineWidth = 2.5;
+      g.beginPath(); g.arc(ex, ey, (10 + (1 - k) * 46) * s, 0, 7); g.stroke();
+      g.fillStyle = e[1] === 'shot' ? '#fff2c8' : '#ff8a63';
+      g.beginPath(); g.arc(ex, ey, 4 * s * (1 + k), 0, 7); g.fill();
+      g.restore();
+    } else if (e[1] === 'fly') {
+      g.save();
+      g.globalAlpha = k * 0.8;
+      g.strokeStyle = '#9be3ff';
+      g.lineWidth = 2;
+      g.beginPath(); g.arc(ex, ey, (12 + (1 - k) * 40) * s, 0, 7); g.stroke();
+      g.restore();
+    }
+  }
+
+  /* the other player's bird */
+  if (th) {
+    rpBird(g, X(th.x), Y(th.y), th.dir, G.them && G.them.look, s * 1.05, { gun: !!th.gun, fly: !!th.fly });
+    rpLabel(g, X(th.x), Y(th.y) + 34 * s, 'them', 'rgba(255,196,107,.95)', s);
+  }
+
+  /* you, exactly as their screen showed you */
+  const sus = me.sus || 0;
+  const X0 = X(me.x), Y0 = Y(me.y);
+  if (me.tell) {
+    g.save();
+    const rg = g.createRadialGradient(X0, Y0, 2, X0, Y0, 46 * s);
+    rg.addColorStop(0, 'rgba(255,120,50,.8)');
+    rg.addColorStop(1, 'rgba(255,120,50,0)');
+    g.fillStyle = rg;
+    g.beginPath(); g.arc(X0, Y0, 46 * s, 0, 7); g.fill();
+    g.restore();
+  }
+  rpBird(g, X0, Y0, me.dir, G.me && G.me.look, s * 1.05, { gun: !!me.gun, fly: !!me.fly });
+  if (me.fly) {
+    g.save();
+    g.strokeStyle = 'rgba(155,227,255,.9)';
+    g.lineWidth = 2;
+    g.beginPath(); g.arc(X0, Y0, (30 + Math.sin(t * 9) * 3) * s, 0, 7); g.stroke();
+    g.restore();
+  }
+  if (sus >= 70 || me.tell) {
+    const col = me.fly ? '#9be3ff' : me.tell ? '#ff7a52' : sus >= 88 ? '#e4572e' : '#ffd166';
+    const pulse = 0.55 + Math.sin(t * 8) * 0.35;
+    g.save();
+    g.globalAlpha = pulse;
+    g.strokeStyle = col;
+    g.lineWidth = 2.5;
+    g.beginPath(); g.arc(X0, Y0, (30 + Math.sin(t * 8) * 3) * s, 0, 7); g.stroke();
+    g.globalAlpha = Math.min(1, pulse + 0.2);
+    g.fillStyle = col;
+    g.font = '900 ' + Math.max(14, 26 * s) + 'px system-ui,sans-serif';
+    g.textAlign = 'center';
+    g.fillText('!', X0, Y0 - 34 * s);
+    g.restore();
+  }
+  /* a quiet ring so you can always find yourself on their roof */
+  g.save();
+  g.strokeStyle = 'rgba(255,255,255,.42)';
+  g.lineWidth = 1.5;
+  g.setLineDash([4, 5]);
+  g.beginPath(); g.arc(X0, Y0, 34 * s, 0, 7); g.stroke();
+  g.restore();
+  rpLabel(g, X0, Y0 + 40 * s, 'you', 'rgba(255,255,255,.95)', s);
+
+  /* frame edge, like a screen */
+  g.save();
+  g.strokeStyle = 'rgba(255,255,255,.10)';
+  g.lineWidth = 2;
+  g.strokeRect(1, 1, W - 2, H - 2);
+  g.restore();
+
+  /* readouts */
+  const prog = document.getElementById('rpProg');
+  if (prog) prog.style.width = Math.max(0, Math.min(100, (t - RP.t0) / Math.max(0.01, RP.t1 - RP.t0) * 100)) + '%';
+  const tm = document.getElementById('rpTime');
+  if (tm) {
+    const mm = Math.floor(t / 60), ss = Math.floor(t % 60);
+    tm.textContent = mm + ':' + String(ss).padStart(2, '0') + ' / ' + Math.floor(RP.t1 / 60) + ':' + String(Math.floor(RP.t1 % 60)).padStart(2, '0');
+  }
+  rpCapSet(rpCaption(t));
+}
+
+function rpCaption(t) {
+  const R = G.rec;
+  const near = (k, w) => R.ev.some(e => e[1] === k && Math.abs(e[0] - t) < w);
+  if (RP.give !== null && Math.abs(t - RP.give) < 1.1) return 'this is the moment you gave yourself away';
+  if (near('shot', 0.5)) return 'you fired - the shot lights you up for two seconds';
+  if (near('fly', 0.6)) return 'you took off: fast, but the whole roof can see you';
+  if (near('spook', 0.7)) return 'too twitchy - the roof pointed straight at you';
+  if (t >= RP.t1 - 1.5) return 'that is what they were looking at';
+  if (RP.give !== null && t < RP.give) return 'you, from their side of the roof';
+  return 'you, from their side of the roof';
+}
+
+function rpCapSet(txt) {
+  if (txt === RP.cap) return;
+  RP.cap = txt;
+  const el = document.getElementById('rpCap');
+  if (el) el.textContent = txt;
+}
+
+window.addEventListener('resize', () => { if (RP.on) { rpResize(); rpDraw(); } });
 
 </script>
 <script>
@@ -1837,6 +2514,7 @@ function connectRoom(code, role, mode) {
   G.role = role;
   G.code = cleanCode(code);
   G.myWins = 0; G.theirWins = 0; G.round = 1;
+  G.flightCharges = FLY_CHARGES;
   G.myName = G.myName || loadName();
   G.net = new Net();
   G.net.onmsg = handleMsg;
@@ -2056,10 +2734,24 @@ $('practiceBtn').onclick = () => {
   G.mode = 'practice'; G.role = 'host';
   G.myName = G.myName || loadName();
   G.myWins = 0; G.theirWins = 0; G.round = 1;
+  G.flightCharges = FLY_CHARGES;
   startPlay();
   newRound((Math.random() * 1e6) | 0, null);
   toast(G.myName ? ('you are ' + G.myName + '. blend in.') : 'find the agent. it is one of them.');
 };
+
+$('replayBtn').onclick = () => {
+  Sound.click();
+  openReplay();
+};
+$('rpClose').onclick = () => { Sound.click(); closeReplay(); };
+$('rpAgain').onclick = (e) => { e.stopPropagation(); Sound.click(); replayAgain(); };
+$('rpCv').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (RP.empty) return;
+  RP.pause = !RP.pause;
+  if (!RP.pause && !RP.raf) RP.raf = requestAnimationFrame(rpLoop);
+});
 
 $('endBack').onclick = () => {
   Sound.click();
@@ -2079,6 +2771,7 @@ $('nextBtn').onclick = () => {
   }
   if (G.myWins >= 2 || G.theirWins >= 2) {
     G.myWins = 0; G.theirWins = 0; G.round = 1;
+    G.flightCharges = FLY_CHARGES;
   } else {
     G.round++;
   }
@@ -2115,6 +2808,7 @@ $('muteBtn').textContent = Sound.muted ? '✕' : '♪';
 
 /* ---------------- end screen ---------------- */
 function showEndScreen(winner, reason) {
+  closeReplay();
   const matchOver = G.myWins >= 2 || G.theirWins >= 2;
   let title = '', sub = '';
   if (winner === 'me') {
@@ -2260,7 +2954,12 @@ PLAY_SURFACES.forEach(el => {
 });
 
 const peckBtn = $('peckBtn');
-function peckOn(e) { e.preventDefault(); G.pecking = true; peckBtn.classList.add('on'); if (G.me && Math.random() < 0.35) Sound.peck(); }
+function peckOn(e) {
+  e.preventDefault();
+  if (G.me && G.me.flying) { toast('land first'); return; }
+  G.pecking = true; peckBtn.classList.add('on');
+  if (G.me && Math.random() < 0.35) Sound.peck();
+}
 function peckOff(e) { e.preventDefault(); G.pecking = false; peckBtn.classList.remove('on'); }
 peckBtn.addEventListener('pointerdown', peckOn);
 peckBtn.addEventListener('pointerup', peckOff);
@@ -2382,6 +3081,13 @@ document.querySelectorAll('.dbtn').forEach(b => {
   b.addEventListener('lostpointercapture', off);
 });
 
+$('flyBtn').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (!G.me || !G.running) return;
+  Sound.init();
+  toggleFlight();
+});
+
 $('wepBtn').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!G.me || !G.running) return;
@@ -2407,6 +3113,7 @@ window.addEventListener('keydown', (e) => {
   if (G.screen !== 'play' || !G.me) return;
   if (e.key === ' ') { G.pecking = true; peckBtn.classList.add('on'); }
   if (e.key === 'g') { G.me.gun = !G.me.gun; $('gunBtn').classList.toggle('on', G.me.gun); }
+  if (e.key === 'f' || e.key === 'F') toggleFlight();
   if (e.key === '1' || e.key === '2' || e.key === '3') setWeapon(+e.key - 1);
   if (e.key === 'v' || e.key === 'V') setView(G.view === 'first' ? 'third' : 'first');
 });
@@ -3087,7 +3794,7 @@ function makePigeon(ci, look) {
   }
 
   root.scale.setScalar(1.18);
-  root.userData = { headGroup, glasses, wl, wr, body, tail, legL, legR };
+  root.userData = { headGroup, glasses, wl, wr, body, tail, legL, legR, shadow };
   return root;
 }
 
@@ -3271,14 +3978,21 @@ function posePigeon(mesh, p, t, isMine) {
   mesh.rotation.y = Math.atan2(Math.cos(p.dir), Math.sin(p.dir));
 
   const ud = mesh.userData;
-  const pecking = p.st === 2 || (isMine ? G.pecking : !!p.peckAnim);
+  const flying = !!p.flying;
+  const pecking = (p.st === 2 || (isMine ? G.pecking : !!p.peckAnim)) && !flying;
   const hop = p.st === 3;
-  const flap = p.st === 4;
-  const walking = p.st === 1 || (isMine && p.speed > 10) || (!isMine && p.moving);
+  const flap = p.st === 4 || flying;
+  const walking = !flying && (p.st === 1 || (isMine && p.speed > 10) || (!isMine && p.moving));
 
-  const bob = hop ? Math.abs(Math.sin(p.ph * 22)) * 4 : 0;
-  mesh.position.y = bob;
-  mesh.rotation.z = walking ? Math.sin(p.ph * 11) * 0.07 : 0;
+  const bob = flying ? Math.sin(p.ph * 5) * 2.2 : (hop ? Math.abs(Math.sin(p.ph * 22)) * 4 : 0);
+  const alt = 34 * (p.alt === undefined ? (flying ? 1 : 0) : p.alt);
+  mesh.position.y = bob + alt;
+  mesh.rotation.z = flying ? Math.sin(p.ph * 3.2) * 0.05 : (walking ? Math.sin(p.ph * 11) * 0.07 : 0);
+  if (mesh.userData.shadow) {
+    mesh.userData.shadow.position.y = 0.6 - mesh.position.y;
+    const sh = flying ? 1.35 : 1;
+    mesh.userData.shadow.scale.set(34 * sh, 34 * sh, 1);
+  }
 
   if (ud.headGroup) {
     const peckAmt = pecking ? (Math.sin(p.ph * 9) * 0.5 + 0.5) : 0;
@@ -3288,12 +4002,13 @@ function posePigeon(mesh, p, t, isMine) {
   }
   if (ud.glasses) ud.glasses.visible = !!(p.gun || (p.tellT || 0) > 0);
   if (ud.wl && ud.wr) {
-    const f = flap ? Math.sin(p.ph * 26) * 0.9 : 0;
+    const f = flying ? Math.sin(p.ph * 30) * 0.75 : (flap ? Math.sin(p.ph * 26) * 0.9 : 0);
     ud.wl.rotation.z = f;
     ud.wr.rotation.z = -f;
   }
   if (ud.legL && ud.legR) {
     const sw = walking ? Math.sin(p.ph * 11) * 2.6 : 0;
+    ud.legL.visible = ud.legR.visible = !flying;
     ud.legL.position.z = 1 + sw;
     ud.legR.position.z = 1 - sw;
     ud.legL.position.y = 3.2 + Math.max(0, sw) * 0.5;
@@ -3423,6 +4138,7 @@ function frame() {
     }
   }
   updateFx3();
+  updateBeacons(t);
   R3D.renderer.render(R3D.scene, R3D.camera);
   drawMinimap();
 }
@@ -3480,7 +4196,70 @@ function buildFx3() {
     R3D.scene.add(c);
     fx3.crumbs.push(c);
   }
+  /* the tell as the other player sees it: a marker over the bird, and a ring on
+     the roof underneath. Not depth-tested, so it reads through a chimney. */
+  function markTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    // a paper badge with a dark rim: white fill so the material colour can tint it
+    g.beginPath();
+    g.arc(64, 64, 52, 0, 7);
+    g.fillStyle = '#ffffff';
+    g.fill();
+    g.lineWidth = 11;
+    g.strokeStyle = 'rgba(24,15,10,.9)';
+    g.stroke();
+    g.font = '900 82px -apple-system, "Segoe UI", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#1a1410';
+    g.fillText('!', 64, 70);
+    return new THREE.CanvasTexture(c);
+  }
+  const mk = (col) => {
+    const grp = new THREE.Group();
+    const spMat = new THREE.SpriteMaterial({ map: markTexture(), color: new THREE.Color(col), transparent: true, depthWrite: false, depthTest: false });
+    const sp = new THREE.Sprite(spMat);
+    sp.scale.set(44, 44, 1);
+    grp.add(sp);
+    const ringMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(20, 26, 30), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    grp.add(ring);
+    grp.visible = false;
+    R3D.scene.add(grp);
+    return { grp, sp, ring, spMat, ringMat };
+  };
+  beacons = { me: mk('#ffd166'), them: mk('#ffd166') };
   fx3.ready = true;
+}
+
+let beacons = null;
+
+function updateBeacons(t) {
+  if (!beacons) return;
+  const put = (b, p) => {
+    if (!b) return;
+    const sus = p ? (p.sus || 0) : 0;
+    const lit = !!p && (p.tellT || 0) > 0;
+    const fly = !!p && !!p.flying;
+    const show = !!p && p.alive !== false && (sus >= 70 || lit || fly);
+    b.grp.visible = show;
+    if (!show) return;
+    const alt = fly ? 34 : 0;
+    b.grp.position.set(p.x - 360, alt + 44, p.y - 675);
+    const col = fly ? '#9be3ff' : lit ? '#ff7a52' : sus >= 88 ? '#e4572e' : '#ffd166';
+    b.spMat.color.set(col);
+    b.ringMat.color.set(col);
+    const pulse = 1 + Math.sin(t * (fly ? 9 : 6.5)) * 0.13;
+    b.sp.scale.set(44 * pulse, 44 * pulse, 1);
+    b.ring.position.y = -(alt + 44) + 1.3;
+    b.ring.scale.setScalar(fly ? 1.6 : 1);
+    b.ringMat.opacity = 0.32 + (0.5 + Math.sin(t * 7) * 0.5) * 0.3;
+  };
+  put(beacons.them, G.them);
+  put(beacons.me, G.me);
 }
 
 function updateFx3() {
@@ -3539,9 +4318,33 @@ function drawMinimap() {
   for (const p of G.flock) if (p.alive) dot(p.x, p.y, 1.6, 'rgba(210,215,225,.55)');
   if (G.them && G.them.alive) dot(G.them.x, G.them.y, 1.6, 'rgba(210,215,225,.55)');
   if (G.me && G.me.alive) dot(G.me.x, G.me.y, 2.6, 'rgba(255,255,255,.95)');
-  if (G.gunTell && now() - G.gunTell.t < 1.4) {
-    const k = 1 - (now() - G.gunTell.t) / 1.4;
-    g.fillStyle = 'rgba(228,87,46,' + (0.55 + 0.45 * k) + ')';
+  /* what the other player's screen shows when a bird stops looking like a
+     pigeon: a blip on the map, and their exact spot when the roof calls it */
+  const tn = now();
+  const th = G.them;
+  if (th && th.alive !== false) {
+    const sus = th.sus || 0;
+    if (sus >= 70 || th.flying) {
+      const k = 0.5 + Math.sin(tn * 7) * 0.5;
+      g.fillStyle = th.flying ? 'rgba(155,227,255,' + (0.55 + 0.35 * k) + ')'
+                              : 'rgba(255,196,107,' + (0.5 + 0.4 * k) + ')';
+      g.beginPath(); g.arc(th.x * sx, th.y * sy, 3.2, 0, 7); g.fill();
+      g.strokeStyle = th.flying ? 'rgba(155,227,255,.85)' : 'rgba(255,196,107,.8)';
+      g.lineWidth = 1;
+      g.beginPath(); g.arc(th.x * sx, th.y * sy, 4.5 + 2.5 * k, 0, 7); g.stroke();
+    }
+  }
+  if (G.spot && tn - G.spot.t < 2.6) {
+    const k = 1 - (tn - G.spot.t) / 2.6;
+    g.strokeStyle = 'rgba(228,87,46,' + (0.5 + 0.5 * k) + ')';
+    g.lineWidth = 1.6;
+    g.beginPath(); g.arc(G.spot.x * sx, G.spot.y * sy, 3 + 5 * (1 - k), 0, 7); g.stroke();
+    g.fillStyle = 'rgba(228,87,46,' + (0.6 + 0.4 * k) + ')';
+    g.beginPath(); g.arc(G.spot.x * sx, G.spot.y * sy, 2.4, 0, 7); g.fill();
+  }
+  if (G.gunTell && tn - G.gunTell.t < 2.0) {
+    const k = 1 - (tn - G.gunTell.t) / 2.0;
+    g.fillStyle = 'rgba(228,87,46,' + (0.5 + 0.5 * k) + ')';
     g.beginPath(); g.arc(G.gunTell.x * sx, G.gunTell.y * sy, 3.4 + 3 * k, 0, 7); g.fill();
   }
 }

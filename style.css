@@ -83,12 +83,35 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #xhair i.r{right:0}
 #xhair b{position:absolute;left:11px;top:11px;width:4px;height:4px;border-radius:50%;background:rgba(255,196,107,.95);box-shadow:0 0 3px rgba(0,0,0,.75)}
 
-.suspwrap{position:absolute;left:14px;right:14px;top:calc(52px + env(safe-area-inset-top));display:flex;align-items:center;gap:9px;
-  padding:5px 11px;border-radius:999px;background:rgba(14,9,6,.55);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
-.suspbar{flex:1 1 auto;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden;min-width:40px}
-.suspbar i{display:block;height:100%;width:0%;border-radius:3px;background:var(--green);transition:width .12s linear,background .2s}
-#suspLabel{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#a89684;flex:0 0 auto;white-space:nowrap;text-align:right}
+.suspwrap{position:absolute;left:12px;right:12px;top:calc(50px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:4px;
+  padding:7px 11px 9px;border-radius:14px;background:rgba(14,9,6,.58);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10);transition:box-shadow .25s ease,background .25s ease}
+.suspTop{display:flex;align-items:center;gap:8px}
+.suspName{font-size:8.5px;letter-spacing:.18em;text-transform:uppercase;color:#8d7a68;flex:1 1 auto;text-align:left}
+#suspLabel{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--green);white-space:nowrap;transition:color .2s}
+#suspPct{font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;color:#f0dcc4;min-width:22px;text-align:right}
+.suspbar{position:relative;height:10px;border-radius:6px;background:rgba(255,255,255,.16);overflow:hidden;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.55)}
+.suspbar i{display:block;height:100%;width:0%;border-radius:6px;background:var(--green);
+  box-shadow:0 0 10px rgba(255,255,255,.18) inset;transition:width .1s linear,background .25s}
+.suspticks{position:absolute;inset:0;display:flex;justify-content:space-between;padding:0 10%;pointer-events:none}
+.suspticks s{width:1px;height:100%;background:rgba(10,7,5,.45)}
+/* where "they can see you" begins: the notch is the rule of the game */
+.suspthr{position:absolute;top:-3px;bottom:-3px;left:70%;width:2px;margin-left:-1px;background:rgba(228,87,46,.95);
+  border-radius:1px;box-shadow:0 0 6px rgba(228,87,46,.7)}
+.suspthr:after{content:'';position:absolute;left:-3px;top:-4px;border-left:4px solid transparent;
+  border-right:4px solid transparent;border-top:5px solid rgba(228,87,46,.95)}
+.suspwhy{font-size:10px;letter-spacing:.03em;color:#bda98f;min-height:12px;line-height:12px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;text-align:left}
+.suspwrap.warn{box-shadow:inset 0 0 0 1px rgba(255,196,107,.5);background:rgba(34,21,10,.72)}
+.suspwrap.warn #suspLabel{color:var(--amber)}
+.suspwrap.hot{box-shadow:inset 0 0 0 1.5px rgba(228,87,46,.9),0 0 16px rgba(228,87,46,.3);animation:hotPulse .95s ease-in-out infinite}
+.suspwrap.hot #suspLabel{color:#ff8a63}
+.suspwrap.lit{background:rgba(60,20,10,.8);box-shadow:inset 0 0 0 1.5px rgba(255,110,60,1),0 0 24px rgba(255,120,60,.55)}
+.suspwrap.lit #suspLabel{color:#ffb08a}
+@keyframes hotPulse{
+  0%,100%{box-shadow:inset 0 0 0 1.5px rgba(228,87,46,.9),0 0 8px rgba(228,87,46,.18)}
+  50%{box-shadow:inset 0 0 0 1.5px rgba(228,87,46,1),0 0 24px rgba(228,87,46,.55)}}
 
 .controls{position:absolute;left:0;right:0;bottom:0;height:170px;padding:0 18px calc(18px + env(safe-area-inset-bottom));
   display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
@@ -105,6 +128,12 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .rbtn.gun{width:104px;height:104px}
 .rbtn.gun.on{background:rgba(228,87,46,.9);color:#fff}
 .rbtn b.inf{background:rgba(255,255,255,.16);font-size:13px;font-weight:800}
+/* flight: three for the match, and the button wears the cost */
+.rbtn.fly{box-shadow:inset 0 0 0 1.5px rgba(155,227,255,.45)}
+.rbtn.fly b{background:rgba(155,227,255,.9);color:#0d2027}
+.rbtn.fly.on{background:rgba(155,227,255,.92);color:#0d2027;box-shadow:inset 0 0 0 1.5px #fff,0 0 18px rgba(155,227,255,.55)}
+.rbtn.fly.out{opacity:.4}
+.rbtn.fly.out b{background:rgba(255,255,255,.18);color:#f4e6d4}
 .wepsel{position:absolute;left:16px;bottom:calc(126px + env(safe-area-inset-bottom));pointer-events:auto;display:flex;align-items:center;gap:9px;
   padding:8px 13px;border-radius:999px;background:rgba(28,20,14,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
   box-shadow:inset 0 0 0 1.2px rgba(255,255,255,.16);font-size:11px;font-weight:800;letter-spacing:.11em;
@@ -183,3 +212,23 @@ body.mode3d #cv{display:none}
 
 .lobbyStatus{font-size:11.5px;letter-spacing:.06em;color:#8d7a68;min-height:14px}
 .lobbyStatus.warn{color:#ffb27a}
+
+/* ---------- end-of-round replay ---------- */
+#replay{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;
+  background:radial-gradient(120% 90% at 50% 0%,#241a14 0%,#120d0a 60%,#0a0706 100%);
+  padding:calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));gap:10px}
+.rpTop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rpTitle{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#c8a887}
+.rpStage{position:relative;flex:1 1 auto;min-height:0;border-radius:16px;overflow:hidden;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.45)}
+#rpCv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.rpCap{font-size:14px;line-height:1.35;font-weight:700;color:#f0dcc4;min-height:38px;text-align:center;
+  display:flex;align-items:center;justify-content:center}
+.rpCap b{color:var(--amber)}
+.rpBar{height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
+.rpBar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#ffc46b,#e4572e);border-radius:2px}
+.rpFoot{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:#8d7a68}
+.rpFoot .link{margin:0;font-size:11px}
+.big.replay{background:rgba(255,255,255,.08);color:var(--paper);box-shadow:inset 0 0 0 1px rgba(255,196,107,.45)}
+.big.replay:before{content:'\25B6';margin-right:9px;font-size:12px;color:var(--amber)}

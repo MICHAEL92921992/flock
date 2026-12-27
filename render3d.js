@@ -638,7 +638,7 @@ function makePigeon(ci, look) {
   }
 
   root.scale.setScalar(1.18);
-  root.userData = { headGroup, glasses, wl, wr, body, tail, legL, legR };
+  root.userData = { headGroup, glasses, wl, wr, body, tail, legL, legR, shadow };
   return root;
 }
 
@@ -822,14 +822,21 @@ function posePigeon(mesh, p, t, isMine) {
   mesh.rotation.y = Math.atan2(Math.cos(p.dir), Math.sin(p.dir));
 
   const ud = mesh.userData;
-  const pecking = p.st === 2 || (isMine ? G.pecking : !!p.peckAnim);
+  const flying = !!p.flying;
+  const pecking = (p.st === 2 || (isMine ? G.pecking : !!p.peckAnim)) && !flying;
   const hop = p.st === 3;
-  const flap = p.st === 4;
-  const walking = p.st === 1 || (isMine && p.speed > 10) || (!isMine && p.moving);
+  const flap = p.st === 4 || flying;
+  const walking = !flying && (p.st === 1 || (isMine && p.speed > 10) || (!isMine && p.moving));
 
-  const bob = hop ? Math.abs(Math.sin(p.ph * 22)) * 4 : 0;
-  mesh.position.y = bob;
-  mesh.rotation.z = walking ? Math.sin(p.ph * 11) * 0.07 : 0;
+  const bob = flying ? Math.sin(p.ph * 5) * 2.2 : (hop ? Math.abs(Math.sin(p.ph * 22)) * 4 : 0);
+  const alt = 34 * (p.alt === undefined ? (flying ? 1 : 0) : p.alt);
+  mesh.position.y = bob + alt;
+  mesh.rotation.z = flying ? Math.sin(p.ph * 3.2) * 0.05 : (walking ? Math.sin(p.ph * 11) * 0.07 : 0);
+  if (mesh.userData.shadow) {
+    mesh.userData.shadow.position.y = 0.6 - mesh.position.y;
+    const sh = flying ? 1.35 : 1;
+    mesh.userData.shadow.scale.set(34 * sh, 34 * sh, 1);
+  }
 
   if (ud.headGroup) {
     const peckAmt = pecking ? (Math.sin(p.ph * 9) * 0.5 + 0.5) : 0;
@@ -839,12 +846,13 @@ function posePigeon(mesh, p, t, isMine) {
   }
   if (ud.glasses) ud.glasses.visible = !!(p.gun || (p.tellT || 0) > 0);
   if (ud.wl && ud.wr) {
-    const f = flap ? Math.sin(p.ph * 26) * 0.9 : 0;
+    const f = flying ? Math.sin(p.ph * 30) * 0.75 : (flap ? Math.sin(p.ph * 26) * 0.9 : 0);
     ud.wl.rotation.z = f;
     ud.wr.rotation.z = -f;
   }
   if (ud.legL && ud.legR) {
     const sw = walking ? Math.sin(p.ph * 11) * 2.6 : 0;
+    ud.legL.visible = ud.legR.visible = !flying;
     ud.legL.position.z = 1 + sw;
     ud.legR.position.z = 1 - sw;
     ud.legL.position.y = 3.2 + Math.max(0, sw) * 0.5;
@@ -974,6 +982,7 @@ function frame() {
     }
   }
   updateFx3();
+  updateBeacons(t);
   R3D.renderer.render(R3D.scene, R3D.camera);
   drawMinimap();
 }
@@ -1031,7 +1040,70 @@ function buildFx3() {
     R3D.scene.add(c);
     fx3.crumbs.push(c);
   }
+  /* the tell as the other player sees it: a marker over the bird, and a ring on
+     the roof underneath. Not depth-tested, so it reads through a chimney. */
+  function markTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    // a paper badge with a dark rim: white fill so the material colour can tint it
+    g.beginPath();
+    g.arc(64, 64, 52, 0, 7);
+    g.fillStyle = '#ffffff';
+    g.fill();
+    g.lineWidth = 11;
+    g.strokeStyle = 'rgba(24,15,10,.9)';
+    g.stroke();
+    g.font = '900 82px -apple-system, "Segoe UI", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#1a1410';
+    g.fillText('!', 64, 70);
+    return new THREE.CanvasTexture(c);
+  }
+  const mk = (col) => {
+    const grp = new THREE.Group();
+    const spMat = new THREE.SpriteMaterial({ map: markTexture(), color: new THREE.Color(col), transparent: true, depthWrite: false, depthTest: false });
+    const sp = new THREE.Sprite(spMat);
+    sp.scale.set(44, 44, 1);
+    grp.add(sp);
+    const ringMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(20, 26, 30), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    grp.add(ring);
+    grp.visible = false;
+    R3D.scene.add(grp);
+    return { grp, sp, ring, spMat, ringMat };
+  };
+  beacons = { me: mk('#ffd166'), them: mk('#ffd166') };
   fx3.ready = true;
+}
+
+let beacons = null;
+
+function updateBeacons(t) {
+  if (!beacons) return;
+  const put = (b, p) => {
+    if (!b) return;
+    const sus = p ? (p.sus || 0) : 0;
+    const lit = !!p && (p.tellT || 0) > 0;
+    const fly = !!p && !!p.flying;
+    const show = !!p && p.alive !== false && (sus >= 70 || lit || fly);
+    b.grp.visible = show;
+    if (!show) return;
+    const alt = fly ? 34 : 0;
+    b.grp.position.set(p.x - 360, alt + 44, p.y - 675);
+    const col = fly ? '#9be3ff' : lit ? '#ff7a52' : sus >= 88 ? '#e4572e' : '#ffd166';
+    b.spMat.color.set(col);
+    b.ringMat.color.set(col);
+    const pulse = 1 + Math.sin(t * (fly ? 9 : 6.5)) * 0.13;
+    b.sp.scale.set(44 * pulse, 44 * pulse, 1);
+    b.ring.position.y = -(alt + 44) + 1.3;
+    b.ring.scale.setScalar(fly ? 1.6 : 1);
+    b.ringMat.opacity = 0.32 + (0.5 + Math.sin(t * 7) * 0.5) * 0.3;
+  };
+  put(beacons.them, G.them);
+  put(beacons.me, G.me);
 }
 
 function updateFx3() {
@@ -1090,9 +1162,33 @@ function drawMinimap() {
   for (const p of G.flock) if (p.alive) dot(p.x, p.y, 1.6, 'rgba(210,215,225,.55)');
   if (G.them && G.them.alive) dot(G.them.x, G.them.y, 1.6, 'rgba(210,215,225,.55)');
   if (G.me && G.me.alive) dot(G.me.x, G.me.y, 2.6, 'rgba(255,255,255,.95)');
-  if (G.gunTell && now() - G.gunTell.t < 1.4) {
-    const k = 1 - (now() - G.gunTell.t) / 1.4;
-    g.fillStyle = 'rgba(228,87,46,' + (0.55 + 0.45 * k) + ')';
+  /* what the other player's screen shows when a bird stops looking like a
+     pigeon: a blip on the map, and their exact spot when the roof calls it */
+  const tn = now();
+  const th = G.them;
+  if (th && th.alive !== false) {
+    const sus = th.sus || 0;
+    if (sus >= 70 || th.flying) {
+      const k = 0.5 + Math.sin(tn * 7) * 0.5;
+      g.fillStyle = th.flying ? 'rgba(155,227,255,' + (0.55 + 0.35 * k) + ')'
+                              : 'rgba(255,196,107,' + (0.5 + 0.4 * k) + ')';
+      g.beginPath(); g.arc(th.x * sx, th.y * sy, 3.2, 0, 7); g.fill();
+      g.strokeStyle = th.flying ? 'rgba(155,227,255,.85)' : 'rgba(255,196,107,.8)';
+      g.lineWidth = 1;
+      g.beginPath(); g.arc(th.x * sx, th.y * sy, 4.5 + 2.5 * k, 0, 7); g.stroke();
+    }
+  }
+  if (G.spot && tn - G.spot.t < 2.6) {
+    const k = 1 - (tn - G.spot.t) / 2.6;
+    g.strokeStyle = 'rgba(228,87,46,' + (0.5 + 0.5 * k) + ')';
+    g.lineWidth = 1.6;
+    g.beginPath(); g.arc(G.spot.x * sx, G.spot.y * sy, 3 + 5 * (1 - k), 0, 7); g.stroke();
+    g.fillStyle = 'rgba(228,87,46,' + (0.6 + 0.4 * k) + ')';
+    g.beginPath(); g.arc(G.spot.x * sx, G.spot.y * sy, 2.4, 0, 7); g.fill();
+  }
+  if (G.gunTell && tn - G.gunTell.t < 2.0) {
+    const k = 1 - (tn - G.gunTell.t) / 2.0;
+    g.fillStyle = 'rgba(228,87,46,' + (0.5 + 0.5 * k) + ')';
     g.beginPath(); g.arc(G.gunTell.x * sx, G.gunTell.y * sy, 3.4 + 3 * k, 0, 7); g.fill();
   }
 }

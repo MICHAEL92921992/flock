@@ -19,7 +19,7 @@ def rd(name):
 html = rd('shell.html')
 css = rd('style.css')
 
-classic = ['net.js', 'world.js', 'game.js', 'render.js', 'main.js']
+classic = ['net.js', 'world.js', 'game.js', 'render.js', 'replay.js', 'main.js']
 parts = ['<script>\n' + rd(f) + '\n</script>' for f in classic]
 module = rd('render3d.js')
 
@@ -27,7 +27,7 @@ html = html.replace('<link rel="stylesheet" href="style.css">', '<style>\n' + cs
 html = re.sub(
     r'<script src="net\.js"></script>\s*<script src="world\.js"></script>\s*'
     r'<script src="game\.js"></script>\s*<script src="render\.js"></script>\s*'
-    r'<script src="main\.js"></script>',
+    r'<script src="replay\.js"></script>\s*<script src="main\.js"></script>',
     '\n'.join(parts), html)
 html = html.replace('<script type="module" src="render3d.js"></script>',
                     '<script type="module">\n' + module + '\n</script>')

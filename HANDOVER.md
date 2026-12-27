@@ -26,8 +26,9 @@ in the previous agent's sandbox.
 | `world.js` | Roof layout, collision helpers, and the `Sound` object. **Every sound is synthesised** with oscillators and noise buffers; there are no audio files. |
 | `game.js` | Rules: rounds, weapons, suspicion meter, bullets, flock AI, and `handleMsg` — the network message handler. |
 | `render.js` | The 2D canvas renderer (fallback if WebGL fails). |
-| `render3d.js` | Three.js layer: pigeon model, roof, sky, lighting, effects. Presentation only; it reads the same `G` state. |
-| `main.js` | UI wiring: screens, input (multi-touch), customiser, sharing, lobby state. |
+| `render3d.js` | Three.js layer: pigeon model, roof, sky, lighting, effects, the tell beacon. Presentation only; it reads the same `G` state. |
+| `replay.js` | The end-of-round replay: the round as the other player watched it. Reads `G.rec`, draws on its own canvas. |
+| `main.js` | UI wiring: screens, input (multi-touch), customiser, sharing, lobby state, flight button, replay button. |
 
 State object is `G` (see the top of `game.js`). Rendering never changes game state.
 
@@ -38,7 +39,37 @@ python3 build.py        # writes ./index.html, prints the byte count
 ```
 
 The build output must be committed for the change to go live. Current size at
-handover: **135,316 bytes** on disk.
+handover: **166,730 bytes** on disk (28 Dec 2026, the suspicion/flight/replay
+update).
+
+## 2b. The four systems added on 28 Dec 2026
+
+**Suspicion (`game.js` → `updateMe`).** One number per bird, 0–100, driven by what
+a person does that a pigeon does not: gun up (+30/s), walking a straight line at
+speed (+16/s), standing still (+22/s), firing (+45/s for the 2 s tell), flying
+(+30/s). Pecking is −30/s, ordinary slow wandering −9/s. It is the same number on
+both screens: at **70** the other player gets a real signal (a pulsing `!` badge
+over the bird in 3D, a ring in 2D, a blip on the minimap), at **100** the roof
+calls it and the opponent gets your exact position (`ev: 'spotted'`, a red pin for
+2.6 s). While flying, suspicion pins at 100 and the beacon stays on.
+
+**The tell (`WEAPONS[].tell = 2.0`).** Every shot lights the shooter for two
+seconds: `tellT` drives the sunglasses, a hot halo in both renderers, and the
+opponent's minimap blip (`G.gunTell`, 2 s). The HUD meter switches to "lit up"
+and says why.
+
+**Flight (`toggleFlight` / `endFlight`, `world.js` constants).** `FLY_CHARGES = 3`
+per **match** (reset in `connectRoom`, the practice start, and the new match in
+`nextBtn`), `FLY_TIME = 10` s per charge, `FLY_SPEED = 232`, and `moveAir` flies
+over props while staying on the roof. The gun works in the air and every shot
+still reveals. Charges are spent on take-off, even if you land early. Landing
+inside a prop relocates the bird with `openSpot`.
+
+**Replay (`replay.js` + `recordTick`).** `recordTick` keeps 20 samples/s of both
+birds, the flock at 3/s and the events (`shot`, `spook`, `fly`). The end screen's
+**how they saw it** plays the ~20 s around your highest-suspicion moment from the
+opponent's camera, slowing down at the moment itself, with the same tell drawn on
+your bird. It needs `G.rec`, so it only exists for the round just played.
 
 ## 3. Deploy
 
@@ -46,12 +77,20 @@ GitHub Pages rebuilds automatically from `main`. Two routes:
 
 **a. git push**, if you have a credential for the repo.
 
-**b. The GitHub web editor** — what I used, because there is no token in this setup:
+**b. Upload the file** — the reliable route for a 166 KB file, and the one that
+worked on 28 Dec: open `https://github.com/MICHAEL92921992/flock/upload/main`,
+`upload-file` into the *Choose your files* input with the built `index.html`
+(keep its name), add any other changed files the same way (the widget accumulates
+them), then **Commit changes**. No paste, no doubling, exact bytes.
+
+**c. The GitHub web editor** — works, but a 166 KB paste is slow and can time out
+mid-fill. If you use it:
 
 1. Open `https://github.com/MICHAEL92921992/flock/edit/main/index.html` in the cloud browser (`config-h` is signed in).
 2. Fill the editor with an **empty value first**, re-read the page for a fresh ref, then fill it with the built `index.html`. Skipping the clear makes it *append*, which once doubled the file and broke the page.
 3. Commit changes → Commit changes. A 135 KB fill takes about 20 s and the CDP session may report a reconnect; the content still lands. Confirm by checking the editor's height grew before you commit.
-4. Pages takes **40–70 s**. Verify with a byte-length check against your build:
+4. Pages takes **40–70 s**. Verify with a byte-length check against your build
+   (166,730 bytes for the 28 Dec build):
 
 ```bash
 curl -s "https://michael92921992.github.io/flock/?v=$RANDOM" | wc -c   # expect 135316
@@ -128,3 +167,12 @@ Two browser contexts against the live URL:
 
 For rendering checks, screenshot at 390×844 and look at the image; do not trust
 DOM state alone.
+
+Headless Chrome throttles `requestAnimationFrame` hard, so a headless test that
+waits in real time sees a game that barely ticks. Drive the fixed-step loop
+instead: `for (let i=0;i<n;i++) step(1/60); render();` — the same `step()` the page
+runs — and render every few steps so the smoothed 3D camera keeps up.
+
+State to assert on, in one `execute-js`: `G.me.sus`, `G.me.tellT`, `G.me.flying`,
+`G.me.flyT`, `G.flightCharges`, `G.them.flying` (the other side's flag, arriving in
+`st` as `f`), `G.spot`, `G.gunTell`, `G.rec.mine.length`, `RP.give`.
