@@ -152,6 +152,15 @@ body.mode3d #cv{display:none}
 .chip.sw{box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.35)}
 .chip.sw.on{box-shadow:inset 0 0 0 2px #ffc46b,0 0 0 2px rgba(255,196,107,.35)}
 
+#hitmark{position:absolute;left:50%;width:34px;height:34px;margin-left:-17px;margin-top:-17px;pointer-events:none;z-index:13;opacity:0}
+#hitmark.show{animation:hm .34s ease-out}
+#hitmark i{position:absolute;background:#ff5b3a;box-shadow:0 0 6px rgba(255,60,20,.8)}
+#hitmark i:nth-child(1){left:16px;top:0;width:2px;height:11px}
+#hitmark i:nth-child(2){left:16px;bottom:0;width:2px;height:11px}
+#hitmark i:nth-child(3){top:16px;left:0;height:2px;width:11px}
+#hitmark i:nth-child(4){top:16px;right:0;height:2px;width:11px}
+@keyframes hm{0%{opacity:1;transform:scale(.75)}70%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1.2)}}
+
 </style>
 </head>
 <body>
@@ -180,6 +189,7 @@ body.mode3d #cv{display:none}
       </div>
     </div>
     <canvas id="minimap" width="90" height="181"></canvas>
+    <div id="hitmark"><i></i><i></i><i></i><i></i></div>
     <div id="xhair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b></b></div>
     <div id="toast" class="toast"></div>
   </div>
@@ -877,7 +887,7 @@ function updateBullets(dt) {
           if (!p.alive) continue;
           if (dist(b.x, b.y, p.x, p.y) < 14) {
             b.dead = true;
-            killAI(i, b.x, b.y);
+            killAI(i, b.x, b.y, b.owner);
             break;
           }
         }
@@ -888,12 +898,13 @@ function updateBullets(dt) {
   G.bullets = G.bullets.filter(b => !b.dead);
 }
 
-function killAI(idx, x, y) {
+function killAI(idx, x, y, owner) {
   const p = G.flock[idx];
   if (!p || !p.alive) return;
   p.alive = false;
   addFx({ t: 'feathers', x, y, life: 0.8, n: 9 });
   Sound.hit();
+  if (owner === 'me') hitMark();
   scareFlock(x, y, 300);
   if (G.mode === 'practice') return;
   G.net && G.net.send({ k: 'ev', e: 'aihit', i: idx, x, y });
@@ -907,6 +918,7 @@ function onHumanHit(owner) {
   const meWon = owner === 'me';
   addFx({ t: 'feathers', x: (meWon ? G.them.x : G.me.x), y: (meWon ? G.them.y : G.me.y), life: 1.1, n: 16 });
   Sound.hit();
+  if (meWon) hitMark();
   if (meWon) { G.them.alive = false; } else { G.me.alive = false; }
   if (G.mode === 'practice') { endRound(meWon ? 'me' : 'them', 'kill'); return; }
   if (meWon) {
@@ -1939,6 +1951,16 @@ function crosshairWorld() {
   return R3D.toWorld(r.left + r.width / 2, r.top + r.height / 2);
 }
 
+function hitMark() {
+  const h = $('hitmark');
+  if (!h) return;
+  const hh = Math.max(240, window.innerHeight - 88 - 176);
+  h.style.top = (88 + hh / 2) + 'px';
+  h.classList.remove('show');
+  void h.offsetWidth;
+  h.classList.add('show');
+}
+
 function placeXhair() {
   const x = $('xhair');
   if (!x) return;
@@ -2659,6 +2681,14 @@ function frame() {
   if (G.flock !== flockRef) buildFlockMeshes();
 
   const t = performance.now() / 1000;
+  if (R3D.sun && R3D.hemi) {
+    const left = G.running ? Math.max(0, Math.min(1, G.timeLeft / ROUND_TIME)) : 1;
+    const dusk = 1 - left;
+    R3D.sun.intensity = 2.25 - dusk * 1.35;
+    R3D.sun.color.setRGB(1, 0.95 - dusk * 0.22, 0.85 - dusk * 0.42);
+    R3D.hemi.intensity = 1.05 - dusk * 0.45;
+    R3D.renderer.toneMappingExposure = 1.08 - dusk * 0.16;
+  }
   for (let i = 0; i < G.flock.length; i++) {
     const p = G.flock[i];
     if (!p) continue;
