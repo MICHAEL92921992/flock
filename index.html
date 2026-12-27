@@ -110,7 +110,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .rbtn.small{width:64px;height:64px;font-size:11px}
 .rbtn b{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;border-radius:10px;
   background:#e4572e;color:#fff;font-size:11px;line-height:20px;text-align:center;padding:0 5px}
-.rightcol{display:flex;flex-direction:column;align-items:center;gap:12px}
+.rightcol{position:absolute;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}
 .rbtn.gun{width:104px;height:104px}
 .rbtn.gun.on{background:rgba(228,87,46,.9);color:#fff}
 .rbtn b.inf{background:rgba(255,255,255,.16);font-size:13px;font-weight:800}
@@ -161,6 +161,22 @@ body.mode3d #cv{display:none}
 #hitmark i:nth-child(4){top:16px;right:0;height:2px;width:11px}
 @keyframes hm{0%{opacity:1;transform:scale(.75)}70%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1.2)}}
 
+/* ---------- movement pad ---------- */
+.dpad{position:absolute;left:10px;bottom:10px;width:104px;height:104px;display:grid;
+  grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);pointer-events:auto;
+  border-radius:18px;background:rgba(28,20,14,.42);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.dbtn{display:flex;align-items:center;justify-content:center;font-size:15px;color:#f4e6d4;
+  background:rgba(255,255,255,.07);margin:3px;border-radius:11px}
+.dbtn:active,.dbtn.on{background:rgba(255,196,107,.9);color:#2a1a0c}
+.dbtn.up{grid-area:1/2}.dbtn.left{grid-area:2/1}.dbtn.right{grid-area:2/3}.dbtn.down{grid-area:3/2}
+.centercol{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;display:flex;flex-direction:column;
+  gap:8px;align-items:center;pointer-events:none}
+.centercol .rbtn{width:58px;height:58px;font-size:10px}
+.nameInput{width:100%;max-width:300px;text-align:center;font-size:17px;font-weight:800;letter-spacing:.06em;
+  padding:11px 14px;border-radius:14px;background:rgba(255,255,255,.08);color:#fff;
+  border:1px solid rgba(255,255,255,.16);outline:none}
+.nameInput::placeholder{color:rgba(255,255,255,.3);font-weight:600;letter-spacing:.04em}
+
 </style>
 </head>
 <body>
@@ -181,8 +197,16 @@ body.mode3d #cv{display:none}
     <div class="suspwrap"><div class="suspbar"><i id="suspFill"></i></div><span id="suspLabel">blending in</span></div>
     <div class="controls">
       <button class="wepsel" id="wepBtn"><span id="wepName">pistol</span><span class="pips" id="wepPips"><i></i><i></i><i></i></span></button>
-      <button class="rbtn" id="peckBtn"><span>peck</span></button>
-      <button class="rbtn small" id="cooBtn"><span>coo</span></button>
+      <div class="dpad" id="dpad">
+        <button class="dbtn up" data-dir="up" aria-label="forward">&#9650;</button>
+        <button class="dbtn left" data-dir="left" aria-label="left">&#9664;</button>
+        <button class="dbtn right" data-dir="right" aria-label="right">&#9654;</button>
+        <button class="dbtn down" data-dir="down" aria-label="back">&#9660;</button>
+      </div>
+      <div class="centercol">
+        <button class="rbtn small" id="peckBtn"><span>peck</span></button>
+        <button class="rbtn small" id="cooBtn"><span>coo</span></button>
+      </div>
       <div class="rightcol">
         <button class="rbtn small" id="crumbBtn"><span>crumbs</span><b id="crumbCount">2</b></button>
         <button class="rbtn gun" id="gunBtn"><span>gun</span><b class="inf">&#8734;</b></button>
@@ -216,6 +240,7 @@ body.mode3d #cv{display:none}
   <!-- pigeon customiser -->
   <div id="look" class="screen hidden">
     <div class="panelTitle">your pigeon</div>
+    <input id="lookName" class="nameInput" maxlength="14" autocomplete="off" spellcheck="false" placeholder="name your pigeon">
     <div class="lookGrid">
       <div class="lookLine"><span class="lookLbl">body</span><div class="chips" id="lookBody"></div></div>
       <div class="lookLine"><span class="lookLbl">head</span><div class="chips" id="lookHat"></div></div>
@@ -595,6 +620,7 @@ const G = {
   screen: 'menu',
   view: 'third',            // third | first
   myLook: null,
+  myName: '',
   mode: 'online',           // online | practice
   role: 'host',             // host | guest
   code: '', sess: '',
@@ -603,7 +629,8 @@ const G = {
   me: null, them: null,
   timeLeft: ROUND_TIME, tick: 0, running: false,
   net: null, lastPeer: 0, peerHere: false,
-  input: { tx: 0, ty: 0, active: false, fpDir: null },
+  input: { tx: 0, ty: 0, active: false, fpDir: null, padDir: null },
+  myName: '',
   pecking: false,
   stationary: 0, lastDir: 0, straightT: 0,
   shotgun: 0,
@@ -624,6 +651,10 @@ const WEAPONS = [
     sus: 19, flock: 560, burst: 1, gap: 0,    tell: 1.6 }
 ];
 const wep = p => WEAPONS[(p && p.weapon) || 0];
+
+function loadName() {
+  try { return localStorage.getItem('flock_name') || ''; } catch (e) { return ''; }
+}
 
 function loadLook() {
   try {
@@ -669,6 +700,7 @@ function newRound(seed, spawns) {
   let ciThem = (Math.random() * PALETTE.length) | 0;
   if (ciThem === ciMe) ciThem = (ciThem + 1) % PALETTE.length;
 
+  G.myName = G.myName || loadName();
   G.me = makePlayer(a.x, a.y, ciMe, G.myLook || loadLook());
   G.them = makePlayer(b.x, b.y, ciThem);
   G.them.gun = false;
@@ -737,7 +769,7 @@ function updateMe(dt) {
     p.moving = false;
   } else {
     if (G.input.active) {
-      const fd = G.input.fpDir;
+      const fd = G.input.padDir || G.input.fpDir;
       const dx = (fd ? p.x + fd.x * fd.reach : G.input.tx) - p.x;
       const dy = (fd ? p.y + fd.y * fd.reach : G.input.ty) - p.y;
       const d = Math.hypot(dx, dy);
@@ -749,7 +781,7 @@ function updateMe(dt) {
     }
     if (spd > 0) {
       moveEnt(p, Math.cos(wantDir) * spd * dt, Math.sin(wantDir) * spd * dt, 12);
-      p.dir = wantDir;
+      if (G.view !== 'first') p.dir = wantDir;
     } else {
       p.moving = false;
     }
@@ -1703,6 +1735,7 @@ function connectRoom(code, role, mode) {
   G.role = role;
   G.code = cleanCode(code);
   G.myWins = 0; G.theirWins = 0; G.round = 1;
+  G.myName = G.myName || loadName();
   G.net = new Net();
   G.net.onmsg = handleMsg;
   $('conn').classList.remove('hidden');
@@ -1736,6 +1769,7 @@ $('createBtn').onclick = () => {
   $('bigCode').textContent = code;
   setLobbyHint('send this to her');
   showScreen('lobby');
+  if (G.myName) toast('you are ' + G.myName);
   connectRoom(code, 'host', 'online');
 };
 
@@ -1760,6 +1794,7 @@ function chipRow(el, items, key, isSwatch) {
 }
 function openLook() {
   lookDraft = Object.assign({}, G.myLook || loadLook());
+  $('lookName').value = G.myName || '';
   chipRow($('lookBody'), PALETTE, 'p', true);
   chipRow($('lookHat'), HATS, 'h', false);
   chipRow($('lookNeck'), NECKS, 'n', false);
@@ -1771,6 +1806,9 @@ $('lookBtn').onclick = () => { Sound.init(); Sound.click(); openLook(); };
 $('lookDone').onclick = () => {
   Sound.click();
   saveLook(lookDraft);
+  const nm = ($('lookName').value || '').trim().slice(0, 14);
+  G.myName = nm;
+  try { localStorage.setItem('flock_name', nm); } catch (e) {}
   if (window.R3D && R3D.previewOff) R3D.previewOff();
   showScreen('menu');
 };
@@ -1804,10 +1842,11 @@ $('lobbyBack').onclick = () => {
 $('practiceBtn').onclick = () => {
   Sound.init(); Sound.click();
   G.mode = 'practice'; G.role = 'host';
+  G.myName = G.myName || loadName();
   G.myWins = 0; G.theirWins = 0; G.round = 1;
   startPlay();
   newRound((Math.random() * 1e6) | 0, null);
-  toast('find the agent. it is one of them.');
+  toast(G.myName ? ('you are ' + G.myName + '. blend in.') : 'find the agent. it is one of them.');
 };
 
 $('endBack').onclick = () => {
@@ -1870,7 +1909,7 @@ function showEndScreen(winner, reason) {
   if (matchOver) title = G.myWins >= 2 ? 'you win the match' : 'she wins the match';
   $('endTitle').textContent = title;
   $('endSub').textContent = sub;
-  $('endScore').textContent = 'you ' + G.myWins + '  —  ' + G.theirWins + ' her';
+  $('endScore').textContent = (G.myName || 'you') + ' ' + G.myWins + '  —  ' + G.theirWins + ' her';
   $('nextBtn').textContent = matchOver ? 'play again' : 'next round';
   setTimeout(() => showScreen('end'), 900);
 }
@@ -1883,11 +1922,8 @@ function onDown(e) {
   Sound.init();
   if (G.screen !== 'play') return;
   if (G.view === 'first' && G.me) {
-    // first person uses a relative stick: the finger direction is read against
-    // the heading we had when the finger went down, so turning cannot feed back
-    down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, fp: true, yaw: G.me.dir };
-    G.input.active = false;
-    G.input.fpDir = null;
+    // first person: dragging on the roof looks around, the arrows walk
+    down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, fp: true, yaw: window.R3D ? R3D.yaw || 0 : 0, pitch: window.R3D ? R3D.pitch || 0 : 0 };
     return;
   }
   const w = toWorld(e.clientX, e.clientY);
@@ -1907,17 +1943,7 @@ function onMove(e) {
   const mag = Math.hypot(ddx, ddy);
   down.moved = Math.max(down.moved, mag);
   if (down.fp) {
-    if (mag < 7) { G.input.active = false; G.input.fpDir = null; return; }
-    const a = down.yaw;
-    const fx = Math.cos(a), fy = Math.sin(a);
-    const rx = -Math.sin(a), ry = Math.cos(a);
-    const ux = ddx / mag, uy = -ddy / mag;
-    let wx = fx * uy + rx * ux, wy = fy * uy + ry * ux;
-    const wl = Math.hypot(wx, wy) || 1;
-    wx /= wl; wy /= wl;
-    G.input.fpDir = { x: wx, y: wy, reach: 24 + Math.min(1, mag / 60) * 150 };
-    G.input.active = true;
-    G.lastTap = { x: G.me.x + wx * 140, y: G.me.y + wy * 140 };
+    if (window.R3D && R3D.look) R3D.look(ddx * 0.0042, ddy * 0.0032);
     return;
   }
   const w = toWorld(e.clientX, e.clientY);
@@ -1933,8 +1959,8 @@ function onUp(e) {
   G.input.fpDir = null;
   if (G.screen === 'play' && quick && G.me && G.me.gun) {
     if (G.view === 'first') {
-      const w = crosshairWorld() || toWorld(e.clientX, e.clientY);
-      if (w) shootAt(w.x, w.y);
+      const a = (window.R3D && typeof R3D.yaw === 'number') ? R3D.yaw : G.me.dir;
+      shootAt(G.me.x + Math.cos(a) * 420, G.me.y + Math.sin(a) * 420);
     } else {
       const w = toWorld(e.clientX, e.clientY);
       if (w) shootAt(w.x, w.y);
@@ -2014,6 +2040,39 @@ $('gunBtn').addEventListener('pointerdown', (e) => {
   updateHUD();
 });
 
+/* ---------------- movement pad ---------------- */
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const held = new Set();
+function applyPad() {
+  if (!G.me || !G.running) { G.input.padDir = null; return; }
+  let ax = 0, ay = 0;
+  for (const d of held) { ax += DIRS[d][0]; ay += DIRS[d][1]; }
+  if (!ax && !ay) { G.input.padDir = null; G.input.active = false; return; }
+  const len = Math.hypot(ax, ay) || 1;
+  ax /= len; ay /= len;
+  let wx, wy;
+  if (G.view === 'first' && window.R3D && typeof R3D.yaw === 'number') {
+    const a = R3D.yaw;
+    const fx = Math.cos(a), fy = Math.sin(a), rx = -Math.sin(a), ry = Math.cos(a);
+    wx = fx * (-ay) + rx * ax;
+    wy = fy * (-ay) + ry * ax;
+  } else {
+    wx = ax; wy = ay;
+  }
+  const wl = Math.hypot(wx, wy) || 1;
+  G.input.padDir = { x: wx / wl, y: wy / wl, reach: 150 };
+  G.input.active = true;
+}
+document.querySelectorAll('.dbtn').forEach(b => {
+  const dir = b.dataset.dir;
+  const on = (e) => { e.preventDefault(); held.add(dir); b.classList.add('on'); applyPad(); };
+  const off = (e) => { if (e) e.preventDefault(); held.delete(dir); b.classList.remove('on'); applyPad(); };
+  b.addEventListener('pointerdown', on);
+  b.addEventListener('pointerup', off);
+  b.addEventListener('pointerleave', off);
+  b.addEventListener('pointercancel', off);
+});
+
 $('wepBtn').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!G.me || !G.running) return;
@@ -2086,6 +2145,7 @@ const _want = new THREE.Vector3();
 const camPos = new THREE.Vector3();
 let camInit = false;
 let camYaw = null;
+let camPitch = -0.34;
 let aimGroup = null;
 
 const COL = {
@@ -2614,15 +2674,15 @@ function updateCamera(dt) {
   const p = G.me;
   if (!p) return;
   if (G.view === 'first') {
-    if (camYaw === null) camYaw = p.dir;
-    let d = p.dir - camYaw;
-    while (d > Math.PI) d -= Math.PI * 2;
-    while (d < -Math.PI) d += Math.PI * 2;
-    camYaw += d * Math.min(1, dt * 14);
+    if (camYaw === null) { camYaw = p.dir; camPitch = -0.34; }
+    p.dir = camYaw;
+    R3D.yaw = camYaw;
+    R3D.pitch = camPitch;
     const cx = p.x - 360 + Math.cos(camYaw) * 7;
     const cz = p.y - 675 + Math.sin(camYaw) * 7;
+    const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
     R3D.camera.position.set(cx, 42, cz);
-    R3D.camera.lookAt(cx + Math.cos(camYaw) * 105, 0, cz + Math.sin(camYaw) * 105);
+    R3D.camera.lookAt(cx + Math.cos(camYaw) * cp * 150, 42 + sp * 150, cz + Math.sin(camYaw) * cp * 150);
     camInit = false;
     return;
   }
@@ -2651,6 +2711,13 @@ function updateCamera(dt) {
   R3D.camera.lookAt(camTarget.x, 0, camTarget.z);
 }
 
+
+R3D.look = function (dyaw, dpitch) {
+  if (G.view !== 'first') return;
+  if (camYaw === null) camYaw = G.me ? G.me.dir : 0;
+  camYaw += dyaw;
+  camPitch = Math.max(-0.78, Math.min(0.62, camPitch - dpitch));
+};
 
 let previewMesh = null;
 R3D.previewLook = function (look) {
