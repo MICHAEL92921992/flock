@@ -177,6 +177,19 @@ body.mode3d #cv{display:none}
   border:1px solid rgba(255,255,255,.16);outline:none}
 .nameInput::placeholder{color:rgba(255,255,255,.3);font-weight:600;letter-spacing:.04em}
 
+/* ---------- camera sensitivity ---------- */
+.sensWrap{flex:1;display:flex;flex-direction:column;gap:3px;pointer-events:auto}
+.sensRange{-webkit-appearance:none;appearance:none;width:100%;height:26px;background:transparent;margin:0;pointer-events:auto}
+.sensRange::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:linear-gradient(90deg,#ffc46b,rgba(255,255,255,.14))}
+.sensRange::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;
+  background:#ffd79a;box-shadow:0 0 0 2px rgba(42,26,12,.8),0 2px 8px rgba(0,0,0,.45)}
+.sensRange::-moz-range-track{height:6px;border-radius:99px;background:linear-gradient(90deg,#ffc46b,rgba(255,255,255,.14))}
+.sensRange::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:#ffd79a;
+  box-shadow:0 0 0 2px rgba(42,26,12,.8)}
+.sensFoot{display:flex;align-items:center;justify-content:space-between;font-size:8.5px;letter-spacing:.14em;
+  text-transform:uppercase;color:#a8947f}
+.sensFoot b{font-size:13px;letter-spacing:.02em;color:#ffc46b}
+
 </style>
 </head>
 <body>
@@ -246,6 +259,12 @@ body.mode3d #cv{display:none}
       <div class="lookLine"><span class="lookLbl">head</span><div class="chips" id="lookHat"></div></div>
       <div class="lookLine"><span class="lookLbl">neck</span><div class="chips" id="lookNeck"></div></div>
       <div class="lookLine"><span class="lookLbl">wear</span><div class="chips" id="lookWear"></div></div>
+      <div class="lookLine"><span class="lookLbl">camera</span>
+        <div class="sensWrap">
+          <input type="range" id="lookSens" class="sensRange" min="1" max="10" step="1" value="3" aria-label="camera sensitivity">
+          <div class="sensFoot"><span>slow</span><b id="lookSensVal">3</b><span>fast</span></div>
+        </div>
+      </div>
     </div>
     <button class="big" id="lookDone">done</button>
   </div>
@@ -659,9 +678,12 @@ function loadName() {
 function loadLook() {
   try {
     const raw = JSON.parse(localStorage.getItem('flock_look') || 'null');
-    if (raw && typeof raw.p === 'number') return { p: raw.p, h: raw.h || 0, n: raw.n || 0, w: raw.w || 0 };
+    if (raw && typeof raw.p === 'number') {
+      const s = (typeof raw.s === 'number' && raw.s >= 1 && raw.s <= 10) ? Math.round(raw.s) : 3;
+      return { p: raw.p, h: raw.h || 0, n: raw.n || 0, w: raw.w || 0, s: s };
+    }
   } catch (e) {}
-  return { p: 0, h: 0, n: 0, w: 0 };
+  return { p: 0, h: 0, n: 0, w: 0, s: 3 };
 }
 function saveLook(look) {
   G.myLook = look;
@@ -1792,8 +1814,30 @@ function chipRow(el, items, key, isSwatch) {
     el.appendChild(b);
   });
 }
+/* camera sensitivity: 1 = slow and precise, 10 = the old (fast) rate */
+const SENS_DEFAULT = 3, SENS_YAW0 = 0.0012, SENS_YAW_STEP = 0.0012, SENS_PITCH = 0.72;
+function sensLevel() {
+  const v = (G.myLook && typeof G.myLook.s === 'number') ? G.myLook.s : SENS_DEFAULT;
+  return Math.max(1, Math.min(10, Math.round(v)));
+}
+function setSensUI(v) {
+  const lvl = Math.max(1, Math.min(10, Math.round(v || SENS_DEFAULT)));
+  if ($('lookSens')) $('lookSens').value = String(lvl);
+  if ($('lookSensVal')) $('lookSensVal').textContent = String(lvl);
+}
+if ($('lookSens')) $('lookSens').oninput = () => {
+  const lvl = Math.max(1, Math.min(10, Math.round(+$('lookSens').value || SENS_DEFAULT)));
+  if (!lookDraft) lookDraft = Object.assign({}, G.myLook || loadLook());
+  lookDraft.s = lvl;
+  setSensUI(lvl);
+  G.myLook = Object.assign({}, lookDraft);
+  saveLook(G.myLook);
+};
+
 function openLook() {
   lookDraft = Object.assign({}, G.myLook || loadLook());
+  if (!lookDraft.s) lookDraft.s = SENS_DEFAULT;
+  setSensUI(lookDraft.s);
   $('lookName').value = G.myName || '';
   chipRow($('lookBody'), PALETTE, 'p', true);
   chipRow($('lookHat'), HATS, 'h', false);
@@ -1923,7 +1967,9 @@ function onDown(e) {
   if (G.screen !== 'play') return;
   if (G.view === 'first' && G.me) {
     // first person: dragging on the roof looks around, the arrows walk
-    down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, fp: true, yaw: window.R3D ? R3D.yaw || 0 : 0, pitch: window.R3D ? R3D.pitch || 0 : 0 };
+    down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0, fp: true,
+             yaw: window.R3D ? R3D.yaw || 0 : 0, pitch: window.R3D ? R3D.pitch || 0 : 0 };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
     return;
   }
   const w = toWorld(e.clientX, e.clientY);
@@ -1943,7 +1989,13 @@ function onMove(e) {
   const mag = Math.hypot(ddx, ddy);
   down.moved = Math.max(down.moved, mag);
   if (down.fp) {
-    if (window.R3D && R3D.look) R3D.look(ddx * 0.0042, ddy * 0.0032);
+    // per-event delta, not the distance from where the finger went down:
+    // a finger fires dozens of move events, so the old cumulative delta
+    // multiplied the turn rate by the number of events (that was the "way too fast")
+    const mx = e.clientX - down.lx, my = e.clientY - down.ly;
+    down.lx = e.clientX; down.ly = e.clientY;
+    const lvl = sensLevel(), yr = SENS_YAW0 + lvl * SENS_YAW_STEP;
+    if (window.R3D && R3D.look) R3D.look(mx * yr, my * yr * SENS_PITCH);
     return;
   }
   const w = toWorld(e.clientX, e.clientY);
