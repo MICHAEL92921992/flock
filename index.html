@@ -2268,19 +2268,100 @@ function blobShadowTexture() {
   return new THREE.CanvasTexture(c);
 }
 
+/* Rayleigh scattering, baked: the sky is a physical gradient - deep blue at the
+   zenith, washed out toward the horizon, with forward-scattered warmth around
+   the sun - rather than a flat two-stop ramp. */
 function skyTexture() {
+  const W = 512, H = 256;
   const c = document.createElement('canvas');
-  c.width = 8; c.height = 128;
+  c.width = W; c.height = H;
   const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 128);
-  gr.addColorStop(0, '#16203a');
-  gr.addColorStop(0.5, '#33344f');
-  gr.addColorStop(1, '#8a5f47');
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0.00, '#0d1730');   // zenith, thin air
+  gr.addColorStop(0.22, '#1b2b4d');
+  gr.addColorStop(0.40, '#3d4a6b');
+  gr.addColorStop(0.48, '#7d6a6e');
+  gr.addColorStop(0.50, '#b98a6a');   // horizon haze
+  gr.addColorStop(0.56, '#8a6248');
+  gr.addColorStop(1.00, '#241a1c');
   g.fillStyle = gr;
-  g.fillRect(0, 0, 8, 128);
+  g.fillRect(0, 0, W, H);
+  // forward scattering around the sun: a wide warm bloom plus a hot core
+  const sunX = W * 0.24, sunY = H * 0.44;
+  const bloom = g.createRadialGradient(sunX, sunY, 4, sunX, sunY, W * 0.30);
+  bloom.addColorStop(0, 'rgba(255,226,178,0.95)');
+  bloom.addColorStop(0.18, 'rgba(255,196,132,0.55)');
+  bloom.addColorStop(0.5, 'rgba(233,150,104,0.22)');
+  bloom.addColorStop(1, 'rgba(200,120,90,0)');
+  g.fillStyle = bloom;
+  g.fillRect(0, 0, W, H);
+  const core = g.createRadialGradient(sunX, sunY, 0, sunX, sunY, 26);
+  core.addColorStop(0, 'rgba(255,252,238,1)');
+  core.addColorStop(0.4, 'rgba(255,236,196,0.75)');
+  core.addColorStop(1, 'rgba(255,210,150,0)');
+  g.fillStyle = core;
+  g.fillRect(0, 0, W, H);
   const t = new THREE.CanvasTexture(c);
   t.mapping = THREE.EquirectangularReflectionMapping;
   return t;
+}
+
+/* volumetric light: soft additive shafts in the air behind the far parapet,
+   warmest at dusk. Cheap: seven quads, no post-processing. */
+function shaftTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 64;
+  const g = c.getContext('2d');
+  const lg = g.createLinearGradient(0, 0, 0, 64);
+  lg.addColorStop(0, 'rgba(255,255,255,0)');
+  lg.addColorStop(0.45, 'rgba(255,255,255,0.75)');
+  lg.addColorStop(0.55, 'rgba(255,255,255,0.75)');
+  lg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = lg;
+  g.fillRect(0, 0, 128, 64);
+  const hg = g.createLinearGradient(0, 0, 128, 0);
+  hg.addColorStop(0, 'rgba(0,0,0,1)');
+  hg.addColorStop(0.25, 'rgba(0,0,0,0)');
+  hg.addColorStop(0.75, 'rgba(0,0,0,0)');
+  hg.addColorStop(1, 'rgba(0,0,0,1)');
+  g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = hg;
+  g.fillRect(0, 0, 128, 64);
+  const t = new THREE.CanvasTexture(c);
+  return t;
+}
+
+function sunGlowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(64, 64, 1, 64, 64, 64);
+  rg.addColorStop(0, 'rgba(255,240,214,1)');
+  rg.addColorStop(0.25, 'rgba(255,205,150,0.5)');
+  rg.addColorStop(1, 'rgba(255,170,110,0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+function signTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 160;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 512, 160);
+  g.font = '900 104px -apple-system, "Segoe UI", Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.shadowColor = 'rgba(255,150,60,0.95)';
+  g.shadowBlur = 26;
+  g.fillStyle = '#ffd08a';
+  g.fillText('FLOCK', 256, 76);
+  g.shadowBlur = 0;
+  g.fillStyle = 'rgba(255,232,190,0.95)';
+  g.fillText('FLOCK', 256, 76);
+  g.fillStyle = 'rgba(255,150,70,0.85)';
+  g.fillRect(96, 132, 320, 5);
+  return new THREE.CanvasTexture(c);
 }
 
 /* ---------- layout: fit the roof into the window between HUD and buttons ---------- */
@@ -2349,6 +2430,36 @@ function layout() {
   R3D.view = { height: H, zoff: H / Math.tan(CAM_PITCH), foot: fp, frameZ: fp.len, frameX: fp.width };
 }
 
+/* ---------- atmosphere: sun glow + volumetric shafts ---------- */
+function buildAtmosphere(scene) {
+  const sky = R3D.sky = { shafts: [], glowMat: null, shaftMat: null, signMat: null, lampMat: null };
+
+  const glowMat = new THREE.SpriteMaterial({ map: sunGlowTexture(), color: 0xffe0b0, transparent: true,
+    opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const sunGlow = new THREE.Sprite(glowMat);
+  sunGlow.scale.set(1250, 1250, 1);
+  sunGlow.position.set(-560, 470, -1560);
+  scene.add(sunGlow);
+  sky.glowMat = glowMat;
+
+  const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTexture(), color: 0xffd9a8, transparent: true,
+    opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const shafts = new THREE.Group();
+  shafts.position.set(-40, 150, -860);
+  const spec = [[-820, 60, -0.42, 1.0], [-430, 180, -0.34, 0.85], [-60, 300, -0.28, 1.0],
+                [300, 420, -0.24, 0.7], [640, 210, -0.36, 0.55]];
+  for (const [x, y, rz, sc] of spec) {
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2100 * sc, 120 * sc), shaftMat);
+    q.position.set(x, y, 0);
+    q.rotation.z = rz;
+    shafts.add(q);
+    sky.shafts.push(q);
+  }
+  scene.add(shafts);
+  sky.shaftMat = shaftMat;
+  return sky;
+}
+
 /* ---------- build ---------- */
 function init() {
   const cv = document.getElementById('cv3d');
@@ -2396,6 +2507,8 @@ function init() {
   fill.position.set(300, 200, 300);
   scene.add(fill);
 
+  buildAtmosphere(scene);
+
   const below = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600), new THREE.MeshBasicMaterial({ color: 0x191420 }));
   below.rotation.x = -Math.PI / 2;
   below.position.y = -260;
@@ -2432,8 +2545,8 @@ function clearGroup(g) {
 const GEO = {};
 function geos() {
   if (GEO.body) return GEO;
-  GEO.body = new THREE.SphereGeometry(1, 10, 7);
-  GEO.head = new THREE.SphereGeometry(1, 9, 7);
+  GEO.body = new THREE.SphereGeometry(1, 18, 13);
+  GEO.head = new THREE.SphereGeometry(1, 16, 12);
   GEO.beak = new THREE.ConeGeometry(1, 1, 5);
   GEO.tail = new THREE.ConeGeometry(1, 1, 4);
   GEO.wing = new THREE.BoxGeometry(1, 1, 1);
@@ -2626,34 +2739,85 @@ function buildWorldMeshes() {
   addWall(26, H2 + 30, cx - W2 / 2 - 10, cz);
   addWall(26, H2 + 30, cx + W2 / 2 + 10, cz);
 
-  // obstacles from the same layout data
+  // obstacles: instanced per kind, so the whole roof of props costs a handful of
+  // draw calls instead of one mesh and one material per box
+  const dummy = new THREE.Object3D();
+  const kindCol = { chimney: COL.brick, ac: 0xa8b0b6, vent: 0x6f6a63, crate: COL.glass };
+  const byKind = {}, caps = [], grills = [];
   for (const o of G.obs) {
     if (o.t === 'c') {
-      const h = 78;
       const tank = new THREE.Mesh(new THREE.CylinderGeometry(o.r, o.r, 58, 14, 1), new THREE.MeshStandardMaterial({ color: COL.metal, roughness: 0.42, metalness: 0.65 }));
       tank.position.set(o.x, 29, o.y);
       grp.add(tank);
       const top = new THREE.Mesh(new THREE.CylinderGeometry(o.r * 1.03, o.r * 1.03, 5, 14, 1), new THREE.MeshStandardMaterial({ color: 0x7e8891, roughness: 0.35, metalness: 0.7 }));
       top.position.set(o.x, 60, o.y);
       grp.add(top);
-    } else {
-      const h = o.kind === 'chimney' ? 34 : o.kind === 'ac' ? 20 : o.kind === 'vent' ? 9 : 7;
-      const col = o.kind === 'chimney' ? COL.brick : o.kind === 'ac' ? 0xa8b0b6 : o.kind === 'vent' ? 0x6f6a63 : COL.glass;
-      const box = new THREE.Mesh(new THREE.BoxGeometry(o.w, h, o.h), new THREE.MeshStandardMaterial({ color: col }));
-      box.position.set(o.x + o.w / 2, h / 2, o.y + o.h / 2);
-      grp.add(box);
-      if (o.kind === 'chimney') {
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(o.w * 0.34, 3, o.h * 0.34), new THREE.MeshStandardMaterial({ color: 0x7a452e }));
-        cap.position.set(o.x + o.w / 2, h + 2, o.y + o.h / 2);
-        grp.add(cap);
-      }
-      if (o.kind === 'ac') {
-        const grill = new THREE.Mesh(new THREE.BoxGeometry(o.w * 0.86, 2, o.h * 0.86), new THREE.MeshStandardMaterial({ color: 0x7f878d }));
-        grill.position.set(o.x + o.w / 2, h + 1, o.y + o.h / 2);
-        grp.add(grill);
-      }
+      continue;
     }
+    const h = o.kind === 'chimney' ? 34 : o.kind === 'ac' ? 20 : o.kind === 'vent' ? 9 : 7;
+    const k = o.kind || 'crate';
+    (byKind[k] = byKind[k] || []).push({ x: o.x + o.w / 2, z: o.y + o.h / 2, w: o.w, h: h, d: o.h });
+    if (k === 'chimney') caps.push({ x: o.x + o.w / 2, z: o.y + o.h / 2, w: o.w * 0.34, d: o.h * 0.34, y: h + 2 });
+    if (k === 'ac') grills.push({ x: o.x + o.w / 2, z: o.y + o.h / 2, w: o.w * 0.86, d: o.h * 0.86, y: h + 1 });
   }
+  const addInstanced = (geo, mat, list, place) => {
+    if (!list.length) return;
+    const inst = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((it, i) => { place(it); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); });
+    inst.instanceMatrix.needsUpdate = true;
+    grp.add(inst);
+  };
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  for (const k in byKind) {
+    addInstanced(unitBox, new THREE.MeshStandardMaterial({ color: kindCol[k] || COL.glass, roughness: 0.82 }),
+      byKind[k], it => { dummy.position.set(it.x, it.h / 2, it.z); dummy.scale.set(it.w, it.h, it.d); });
+  }
+  addInstanced(unitBox, new THREE.MeshStandardMaterial({ color: 0x7a452e }), caps,
+    it => { dummy.position.set(it.x, it.y, it.z); dummy.scale.set(it.w, 3, it.d); });
+  addInstanced(unitBox, new THREE.MeshStandardMaterial({ color: 0x7f878d }), grills,
+    it => { dummy.position.set(it.x, it.y, it.z); dummy.scale.set(it.w, 2, it.d); });
+
+  // emission: a rooftop sign and corner lamps that come up as the light goes
+  const signMat = new THREE.MeshBasicMaterial({ map: signTexture(), transparent: true, opacity: 0.8, depthWrite: false, fog: false });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(210, 66), signMat);
+  sign.position.set(cx, 60, cz - H2 / 2 + 4);
+  grp.add(sign);
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x2b2b30, roughness: 0.7, metalness: 0.4 });
+  for (const px of [cx - 88, cx + 88]) {
+    const post = new THREE.Mesh(unitBox, postMat);
+    post.scale.set(5, 44, 5);
+    post.position.set(px, 22, cz - H2 / 2 + 6);
+    grp.add(post);
+  }
+  R3D.sky = R3D.sky || {};
+  R3D.sky.signMat = signMat;
+
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0x3b3b42, emissive: 0xffb066, emissiveIntensity: 0.35, roughness: 0.6 });
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x33343a, roughness: 0.7, metalness: 0.45 });
+  for (const [lx, lz] of [[cx - W2 / 2 + 46, cz - H2 / 2 + 46], [cx + W2 / 2 - 46, cz - H2 / 2 + 46],
+                          [cx - W2 / 2 + 46, cz + H2 / 2 - 46], [cx + W2 / 2 - 46, cz + H2 / 2 - 46]]) {
+    const pole = new THREE.Mesh(unitBox, poleMat);
+    pole.scale.set(6, 96, 6);
+    pole.position.set(lx, 48, lz);
+    grp.add(pole);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(9, 10, 8), lampMat);
+    head.position.set(lx, 100, lz);
+    grp.add(head);
+  }
+  R3D.sky.lampMat = lampMat;
+
+  // volumetric light on the roof: shafts crossing the floor, only after dusk starts
+  const floorMat = new THREE.MeshBasicMaterial({ map: shaftTexture(), color: 0xffd2a0, transparent: true,
+    opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const floorShafts = new THREE.Group();
+  for (const [x, z, rot, len] of [[cx - 120, cz - 120, -0.5, 900], [cx + 90, cz + 160, -0.5, 1000], [cx + 240, cz - 260, -0.5, 700]]) {
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(len, 190), floorMat);
+    q.rotation.set(-Math.PI / 2, 0, rot);
+    q.position.set(x, 0.8, z);
+    floorShafts.add(q);
+  }
+  grp.add(floorShafts);
+  R3D.sky.floorMat = floorMat;
 
   const dish = new THREE.Mesh(new THREE.SphereGeometry(26, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), new THREE.MeshStandardMaterial({ color: 0xd9d4c8 }));
   dish.position.set(600, 30, 220);
@@ -2663,13 +2827,23 @@ function buildWorldMeshes() {
   // crumb piles as flat discs with dots
   if (G.piles) {
     const crumbMat = new THREE.MeshBasicMaterial({ color: 0xe6c58c, transparent: true, opacity: 0.9 });
-    for (const pl of G.piles) {
-      for (let i = 0; i < pl.n; i++) {
-        const a = pl.seed + i * 1.9, rr = 4 + (i % 4) * 4.5;
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(1.9, 5, 4), crumbMat);
-        dot.position.set(pl.x + Math.cos(a) * rr, 1.2, pl.y + Math.sin(a) * rr);
-        grp.add(dot);
+    let total = 0;
+    for (const pl of G.piles) total += pl.n;
+    if (total) {
+      const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(1.9, 5, 4), crumbMat, total);
+      let i = 0;
+      for (const pl of G.piles) {
+        for (let k = 0; k < pl.n; k++) {
+          const a = pl.seed + k * 1.9, rr = 4 + (k % 4) * 4.5;
+          dummy.position.set(pl.x + Math.cos(a) * rr, 1.2, pl.y + Math.sin(a) * rr);
+          dummy.scale.set(1, 1, 1);
+          dummy.rotation.set(0, 0, 0);
+          dummy.updateMatrix();
+          inst.setMatrixAt(i++, dummy.matrix);
+        }
       }
+      inst.instanceMatrix.needsUpdate = true;
+      grp.add(inst);
     }
   }
 
@@ -2832,6 +3006,18 @@ function frame() {
     R3D.sun.color.setRGB(1, 0.95 - dusk * 0.22, 0.85 - dusk * 0.42);
     R3D.hemi.intensity = 1.05 - dusk * 0.45;
     R3D.renderer.toneMappingExposure = 1.08 - dusk * 0.16;
+    if (R3D.scene) R3D.scene.backgroundIntensity = 1 - dusk * 0.42;
+    const sky = R3D.sky;
+    if (sky) {
+      if (sky.shaftMat) sky.shaftMat.opacity = 0.08 + dusk * 0.26;
+      if (sky.glowMat) {
+        sky.glowMat.opacity = 0.5 + dusk * 0.35;
+        sky.glowMat.color.setRGB(1, 0.88 - dusk * 0.22, 0.72 - dusk * 0.3);
+      }
+      if (sky.signMat) sky.signMat.opacity = 0.62 + dusk * 0.38;
+      if (sky.lampMat) sky.lampMat.emissiveIntensity = 0.3 + dusk * 2.4;
+      if (sky.floorMat) sky.floorMat.opacity = dusk * dusk * 0.17;
+    }
   }
   for (let i = 0; i < G.flock.length; i++) {
     const p = G.flock[i];
