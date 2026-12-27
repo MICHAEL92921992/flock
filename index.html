@@ -108,11 +108,19 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .conn{position:absolute;left:50%;bottom:190px;transform:translateX(-50%);padding:8px 14px;border-radius:12px;
   background:rgba(10,7,5,.85);font-size:12.5px;letter-spacing:.06em;color:#e8d6c2;z-index:30}
 
+/* ---------- 3d ---------- */
+#cv3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cv3d.hidden3d{display:none}
+body.mode3d #cv{display:none}
+#minimap{position:absolute;inset:auto;left:10px;bottom:calc(200px + env(safe-area-inset-bottom));width:66px;height:133px;
+  border-radius:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);opacity:.9;pointer-events:none}
+
 </style>
 </head>
 <body>
 <div id="app">
   <canvas id="cv"></canvas>
+  <canvas id="cv3d" class="hidden3d"></canvas>
 
   <!-- in-game HUD -->
   <div id="hud" class="hidden">
@@ -130,6 +138,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
         <button class="rbtn gun" id="gunBtn"><span>gun</span><b id="bulletCount">3</b></button>
       </div>
     </div>
+    <canvas id="minimap" width="90" height="181"></canvas>
     <div id="toast" class="toast"></div>
   </div>
 
@@ -179,6 +188,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 
   <div id="conn" class="conn hidden">connecting…</div>
 </div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"}}
+</script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
 <script>
 /* net.js — room pub/sub over MQTT-over-WSS.
@@ -1011,6 +1023,7 @@ function fit() {
 window.addEventListener('resize', fit);
 
 function toWorld(cx, cy) {
+  if (window.R3D && R3D.ready) { const w = R3D.toWorld(cx, cy); if (w) return w; }
   const r = cv.getBoundingClientRect();
   const x = (cx - r.left - VIEW.cssOx) / VIEW.cssScale;
   const y = (cy - r.top - VIEW.cssOy) / VIEW.cssScale;
@@ -1266,6 +1279,7 @@ function drawPigeon(p, t, opts) {
 
 /* ---------------- render ---------------- */
 function render() {
+  if (window.R3D && R3D.ready) { R3D.frame(); return; }
   if (!roofCache) buildRoof();
   const g = ctx;
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -1670,38 +1684,49 @@ function showEndScreen(winner, reason) {
 /* ---------------- input ---------------- */
 let down = null;
 
-cv.addEventListener('pointerdown', (e) => {
+function onDown(e) {
   e.preventDefault();
   Sound.init();
   if (G.screen !== 'play') return;
   const w = toWorld(e.clientX, e.clientY);
+  if (!w) return;
   down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
   G.input.active = true;
   G.input.tx = w.x; G.input.ty = w.y;
   G.lastTap = w;
-  cv.setPointerCapture(e.pointerId);
-});
+  G.lastTapAt = performance.now();
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+}
 
-cv.addEventListener('pointermove', (e) => {
+function onMove(e) {
   if (!down) return;
   const w = toWorld(e.clientX, e.clientY);
+  if (!w) return;
   G.input.tx = w.x; G.input.ty = w.y;
   G.lastTap = w;
   down.moved = Math.max(down.moved, Math.hypot(e.clientX - down.x, e.clientY - down.y));
-});
+}
 
-cv.addEventListener('pointerup', (e) => {
+function onUp(e) {
   if (!down) return;
   const quick = performance.now() - down.t < 320 && down.moved < 14;
   G.input.active = false;
   if (G.screen === 'play' && quick && G.me && G.me.gun) {
     const w = toWorld(e.clientX, e.clientY);
-    shootAt(w.x, w.y);
+    if (w) shootAt(w.x, w.y);
   }
   down = null;
-});
+}
 
-cv.addEventListener('pointercancel', () => { down = null; G.input.active = false; });
+function onCancel() { down = null; G.input.active = false; }
+
+const PLAY_SURFACES = [document.getElementById('cv'), document.getElementById('cv3d')].filter(Boolean);
+PLAY_SURFACES.forEach(el => {
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('pointermove', onMove);
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', onCancel);
+});
 
 const peckBtn = $('peckBtn');
 function peckOn(e) { e.preventDefault(); G.pecking = true; peckBtn.classList.add('on'); if (G.me && Math.random() < 0.35) Sound.peck(); }
@@ -1765,8 +1790,449 @@ setInterval(() => {
 /* ---------------- boot ---------------- */
 fit();
 buildRoof();
+if (window.R3D && !R3D.ready) {
+  try { R3D.init(); } catch (e) { console.warn('3D unavailable', e); }
+}
 requestAnimationFrame(frame);
 showScreen('menu');
+
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================
+   FLOCK 3D — presentation layer only.
+   Reads the same G state the 2D game already produces.
+   ============================================================ */
+
+const R3D = { ready: false, cv: null, renderer: null, scene: null, camera: null };
+window.R3D = R3D;
+
+let roofGroup = null, flockMeshes = [], myMesh = null, theirMesh = null;
+let worldRef = null, flockRef = null;
+const camTarget = new THREE.Vector3();
+const _tmp = new THREE.Vector3();
+const _want = new THREE.Vector3();
+const camPos = new THREE.Vector3();
+let camInit = false;
+
+const COL = {
+  roof: 0xb06544, roofDark: 0x8e4d35, coping: 0xa9785a, parapet: 0x7d412c,
+  brick: 0x8d5a44, metal: 0x9aa3ab, dark: 0x4a4a4a, glass: 0x5f7d88
+};
+
+/* ---------- textures ---------- */
+function tileTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#a85c3e';
+  g.fillRect(0, 0, 256, 256);
+  const tw = 64, th = 32;
+  for (let row = 0; row < 8; row++) {
+    const off = (row % 2) * (tw / 2);
+    for (let x = -tw; x < 256 + tw; x += tw) {
+      const v = Math.random();
+      g.fillStyle = v > 0.5 ? `rgba(255,225,200,${0.04 + v * 0.06})` : `rgba(60,25,10,${0.04 + v * 0.07})`;
+      g.fillRect(x + off + 1, row * th + 1, tw - 2, th - 2);
+      g.strokeStyle = 'rgba(70,30,15,.28)';
+      g.lineWidth = 1;
+      g.strokeRect(x + off, row * th, tw, th);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(13, 22);
+  t.anisotropy = 2;
+  return t;
+}
+
+function blobShadowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+  rg.addColorStop(0, 'rgba(20,10,5,.55)');
+  rg.addColorStop(1, 'rgba(20,10,5,0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+function skyTexture() {
+  const c = document.createElement('canvas');
+  c.width = 8; c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, '#16203a');
+  gr.addColorStop(0.5, '#33344f');
+  gr.addColorStop(1, '#8a5f47');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 8, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  return t;
+}
+
+/* ---------- build ---------- */
+function init() {
+  const cv = document.getElementById('cv3d');
+  if (!cv) return false;
+  R3D.cv = cv;
+
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  R3D.renderer = renderer;
+
+  const scene = new THREE.Scene();
+  scene.background = skyTexture();
+  scene.fog = new THREE.Fog(0x3b3040, 2000, 3800);
+  R3D.scene = scene;
+
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 5, 3000);
+  camera.position.set(0, 600, 400);
+  R3D.camera = camera;
+
+  const hemi = new THREE.HemisphereLight(0xbcd0ff, 0x5a3a2a, 1.05);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff2da, 1.55);
+  sun.position.set(-300, 460, -220);
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight(0xffd9b0, 0.45);
+  rim.position.set(340, 180, 420);
+  scene.add(rim);
+  const fill = new THREE.DirectionalLight(0x8899cc, 0.35);
+  fill.position.set(300, 200, 300);
+  scene.add(fill);
+
+  R3D.shadowTex = blobShadowTexture();
+  R3D.ready = true;
+  document.body.classList.add('mode3d');
+  cv.classList.remove('hidden3d');
+  return true;
+}
+
+function clearGroup(g) {
+  if (!g) return;
+  g.traverse(o => {
+    if (o.geometry && o.userData.ownGeo) o.geometry.dispose();
+  });
+  R3D.scene.remove(g);
+}
+
+const GEO = {};
+function geos() {
+  if (GEO.body) return GEO;
+  GEO.body = new THREE.SphereGeometry(1, 10, 7);
+  GEO.head = new THREE.SphereGeometry(1, 9, 7);
+  GEO.beak = new THREE.ConeGeometry(1, 1, 5);
+  GEO.tail = new THREE.ConeGeometry(1, 1, 4);
+  GEO.wing = new THREE.BoxGeometry(1, 1, 1);
+  GEO.shadow = new THREE.PlaneGeometry(1, 1);
+  return GEO;
+}
+
+function makePigeon(ci) {
+  const pal = PALETTE[ci % PALETTE.length];
+  const g = geos();
+  const root = new THREE.Group();
+  const bodyMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(pal.body) });
+  const headMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(pal.head) });
+  const wingMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(pal.wing) });
+  const beakMat = new THREE.MeshLambertMaterial({ color: 0xe8a24a });
+
+  const body = new THREE.Mesh(g.body, bodyMat);
+  body.scale.set(10.5, 8.6, 17);
+  body.position.y = 9.2;
+  root.add(body);
+  const belly = new THREE.Mesh(g.body, new THREE.MeshLambertMaterial({ color: 0xd8dee6 }));
+  belly.scale.set(6.2, 3.4, 9);
+  belly.position.set(0, 6.4, 2);
+  root.add(belly);
+
+  const tail = new THREE.Mesh(g.tail, wingMat);
+  tail.scale.set(13, 15, 3.4);
+  tail.rotation.x = -Math.PI / 2;
+  tail.position.set(0, 8.4, -16);
+  root.add(tail);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 15.5, 11);
+  const head = new THREE.Mesh(g.head, headMat);
+  head.scale.setScalar(7.8);
+  headGroup.add(head);
+  const beak = new THREE.Mesh(g.beak, beakMat);
+  beak.scale.set(2.6, 7.5, 2.6);
+  beak.rotation.x = Math.PI / 2;
+  beak.position.set(0, -0.6, 9);
+  headGroup.add(beak);
+  // sunglasses (gun out)
+  const glasses = new THREE.Mesh(g.wing, new THREE.MeshLambertMaterial({ color: 0x14151a }));
+  glasses.scale.set(11, 2.4, 1.8);
+  glasses.position.set(0, 1.4, 4.6);
+  glasses.visible = false;
+  headGroup.add(glasses);
+  root.add(headGroup);
+
+  const wl = new THREE.Mesh(g.wing, wingMat);
+  wl.scale.set(3.6, 1.8, 13.5);
+  wl.position.set(-8.5, 11, 0);
+  root.add(wl);
+  const wr = new THREE.Mesh(g.wing, wingMat);
+  wr.scale.set(3.6, 1.8, 13.5);
+  wr.position.set(8.5, 11, 0);
+  root.add(wr);
+
+  const barMat = new THREE.MeshLambertMaterial({ color: 0xc9d2dc });
+  const bl = new THREE.Mesh(g.wing, barMat);
+  bl.scale.set(1.6, 0.7, 9);
+  bl.position.set(-9.4, 12.4, 1);
+  root.add(bl);
+  const br = new THREE.Mesh(g.wing, barMat);
+  br.scale.set(1.6, 0.7, 9);
+  br.position.set(9.4, 12.4, 1);
+  root.add(br);
+
+  const shadow = new THREE.Mesh(g.shadow, new THREE.MeshBasicMaterial({ map: R3D.shadowTex, transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.scale.set(34, 34, 1);
+  shadow.position.y = 0.6;
+  root.add(shadow);
+
+  root.scale.setScalar(1.18);
+  root.userData = { headGroup, glasses, wl, wr, body };
+  return root;
+}
+
+function buildWorldMeshes() {
+  if (roofGroup) { R3D.scene.remove(roofGroup); roofGroup = null; }
+  const grp = new THREE.Group();
+  const W2 = 640, H2 = 1150;
+  const cx = 360, cz = 675; // roof centre in game coords
+
+  const roof = new THREE.Mesh(
+    new THREE.PlaneGeometry(W2, H2, 1, 1),
+    new THREE.MeshLambertMaterial({ map: tileTexture() })
+  );
+  roof.rotation.x = -Math.PI / 2;
+  roof.position.set(cx, 0, cz);
+  grp.add(roof);
+
+  // parapet walls
+  const parMat = new THREE.MeshLambertMaterial({ color: COL.parapet });
+  const copMat = new THREE.MeshLambertMaterial({ color: COL.coping });
+  const addWall = (w, d, x, z) => {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 26, d), parMat);
+    wall.position.set(x, 13, z);
+    grp.add(wall);
+    const cop = new THREE.Mesh(new THREE.BoxGeometry(w, 5, d + 3), copMat);
+    cop.position.set(x, 27, z);
+    grp.add(cop);
+  };
+  addWall(W2 + 30, 26, cx, cz - H2 / 2 - 10);
+  addWall(W2 + 30, 26, cx, cz + H2 / 2 + 10);
+  addWall(26, H2 + 30, cx - W2 / 2 - 10, cz);
+  addWall(26, H2 + 30, cx + W2 / 2 + 10, cz);
+
+  // obstacles from the same layout data
+  for (const o of G.obs) {
+    if (o.t === 'c') {
+      const h = 78;
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(o.r, o.r, 58, 14, 1), new THREE.MeshLambertMaterial({ color: COL.metal }));
+      tank.position.set(o.x, 29, o.y);
+      grp.add(tank);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(o.r * 1.03, o.r * 1.03, 5, 14, 1), new THREE.MeshLambertMaterial({ color: 0x7e8891 }));
+      top.position.set(o.x, 60, o.y);
+      grp.add(top);
+    } else {
+      const h = o.kind === 'chimney' ? 34 : o.kind === 'ac' ? 20 : o.kind === 'vent' ? 9 : 7;
+      const col = o.kind === 'chimney' ? COL.brick : o.kind === 'ac' ? 0xa8b0b6 : o.kind === 'vent' ? 0x6f6a63 : COL.glass;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(o.w, h, o.h), new THREE.MeshLambertMaterial({ color: col }));
+      box.position.set(o.x + o.w / 2, h / 2, o.y + o.h / 2);
+      grp.add(box);
+      if (o.kind === 'chimney') {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(o.w * 0.34, 3, o.h * 0.34), new THREE.MeshLambertMaterial({ color: 0x7a452e }));
+        cap.position.set(o.x + o.w / 2, h + 2, o.y + o.h / 2);
+        grp.add(cap);
+      }
+      if (o.kind === 'ac') {
+        const grill = new THREE.Mesh(new THREE.BoxGeometry(o.w * 0.86, 2, o.h * 0.86), new THREE.MeshLambertMaterial({ color: 0x7f878d }));
+        grill.position.set(o.x + o.w / 2, h + 1, o.y + o.h / 2);
+        grp.add(grill);
+      }
+    }
+  }
+
+  const dish = new THREE.Mesh(new THREE.SphereGeometry(26, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), new THREE.MeshLambertMaterial({ color: 0xd9d4c8 }));
+  dish.position.set(600, 30, 220);
+  dish.rotation.set(1.1, 0.5, 0);
+  grp.add(dish);
+
+  // crumb piles as flat discs with dots
+  if (G.piles) {
+    const crumbMat = new THREE.MeshBasicMaterial({ color: 0xe6c58c, transparent: true, opacity: 0.9 });
+    for (const pl of G.piles) {
+      for (let i = 0; i < pl.n; i++) {
+        const a = pl.seed + i * 1.9, rr = 4 + (i % 4) * 4.5;
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(1.9, 5, 4), crumbMat);
+        dot.position.set(pl.x + Math.cos(a) * rr, 1.2, pl.y + Math.sin(a) * rr);
+        grp.add(dot);
+      }
+    }
+  }
+
+  grp.position.set(-360, 0, -675);
+  R3D.scene.add(grp);
+  roofGroup = grp;
+  worldRef = G.obs;
+}
+
+function buildFlockMeshes() {
+  for (const m of flockMeshes) R3D.scene.remove(m);
+  flockMeshes = [];
+  for (let i = 0; i < G.flock.length; i++) {
+    const m = makePigeon(G.flock[i].ci);
+    R3D.scene.add(m);
+    flockMeshes.push(m);
+  }
+  if (theirMesh) { R3D.scene.remove(theirMesh); theirMesh = null; }
+  if (myMesh) { R3D.scene.remove(myMesh); myMesh = null; }
+  if (G.them) { theirMesh = makePigeon(G.them.ci); R3D.scene.add(theirMesh); }
+  if (G.me) {
+    myMesh = makePigeon(G.me.ci);
+    R3D.scene.add(myMesh);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(19, 23, 22),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.9;
+    myMesh.add(ring);
+  }
+  flockRef = G.flock;
+}
+
+/* ---------- per frame ---------- */
+function posePigeon(mesh, p, t, isMine) {
+  if (!mesh) return;
+  mesh.visible = p.alive;
+  mesh.position.set(p.x - 360, 0, p.y - 675);
+  mesh.rotation.y = Math.atan2(Math.cos(p.dir), Math.sin(p.dir));
+
+  const ud = mesh.userData;
+  const pecking = p.st === 2 || (isMine ? G.pecking : !!p.peckAnim);
+  const hop = p.st === 3;
+  const flap = p.st === 4;
+  const walking = p.st === 1 || (isMine && p.speed > 10) || (!isMine && p.moving);
+
+  const bob = hop ? Math.abs(Math.sin(p.ph * 22)) * 4 : 0;
+  mesh.position.y = bob;
+  mesh.rotation.z = walking ? Math.sin(p.ph * 11) * 0.07 : 0;
+
+  if (ud.headGroup) {
+    const peckAmt = pecking ? (Math.sin(p.ph * 9) * 0.5 + 0.5) : 0;
+    ud.headGroup.rotation.x = peckAmt * 0.9;
+    ud.headGroup.position.z = 10 + peckAmt * 3;
+    ud.headGroup.position.y = 15 - peckAmt * 2.5;
+  }
+  if (ud.glasses) ud.glasses.visible = !!p.gun;
+  if (ud.wl && ud.wr) {
+    const f = flap ? Math.sin(p.ph * 26) * 0.9 : 0;
+    ud.wl.rotation.z = f;
+    ud.wr.rotation.z = -f;
+  }
+}
+
+function updateCamera(dt) {
+  const p = G.me;
+  if (!p) return;
+  const tx = p.x - 360, tz = p.y - 675;
+  if (!camInit) {
+    camTarget.set(tx, 0, tz);
+    camPos.set(tx, 700, tz + 520);
+    camInit = true;
+  }
+  _tmp.set(tx, 0, tz);
+  camTarget.lerp(_tmp, Math.min(1, dt * 7));
+  const ccx = Math.max(PLAY.x0 + 120, Math.min(PLAY.x1 - 120, camTarget.x));
+  const ccz = camTarget.z + 520;
+  _want.set(ccx, 700, ccz);
+  camPos.lerp(_want, Math.min(1, dt * 5));
+  R3D.camera.position.copy(camPos);
+  R3D.camera.lookAt(camTarget.x, 0, camTarget.z + 40);
+}
+
+function frame() {
+  if (!R3D.ready) return;
+  if (!G.running && G.screen !== 'play') return;
+  if (G.obs !== worldRef) buildWorldMeshes();
+  if (G.flock !== flockRef) buildFlockMeshes();
+
+  const t = performance.now() / 1000;
+  for (let i = 0; i < G.flock.length; i++) {
+    const p = G.flock[i];
+    if (!p) continue;
+    if (flockMeshes[i]) posePigeon(flockMeshes[i], p, t, false);
+  }
+  if (G.them) posePigeon(theirMesh, G.them, t, false);
+  if (G.me) posePigeon(myMesh, G.me, t, true);
+
+  updateCamera(1 / 60);
+  R3D.renderer.render(R3D.scene, R3D.camera);
+  drawMinimap();
+}
+
+/* ---------- minimap ---------- */
+const mini = { cv: null, ctx: null };
+function drawMinimap() {
+  if (!mini.cv) {
+    mini.cv = document.getElementById('minimap');
+    if (!mini.cv) return;
+    mini.ctx = mini.cv.getContext('2d');
+  }
+  const g = mini.ctx, w = mini.cv.width, h = mini.cv.height;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = 'rgba(20,12,8,.55)';
+  g.fillRect(0, 0, w, h);
+  const sx = w / 720, sy = h / 1450;
+  const dot = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x * sx, y * sy, r, 0, 7); g.fill(); };
+  for (const p of G.flock) if (p.alive) dot(p.x, p.y, 1.6, 'rgba(210,215,225,.55)');
+  if (G.them && G.them.alive) dot(G.them.x, G.them.y, 1.6, 'rgba(210,215,225,.55)');
+  if (G.me && G.me.alive) dot(G.me.x, G.me.y, 2.6, 'rgba(255,255,255,.95)');
+}
+
+/* ---------- input mapping ---------- */
+const ray = new THREE.Raycaster();
+const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function toWorld3D(clientX, clientY) {
+  const r = R3D.cv.getBoundingClientRect();
+  const nx = ((clientX - r.left) / r.width) * 2 - 1;
+  const ny = -((clientY - r.top) / r.height) * 2 + 1;
+  ray.setFromCamera({ x: nx, y: ny }, R3D.camera);
+  const hit = new THREE.Vector3();
+  if (!ray.ray.intersectPlane(plane, hit)) return null;
+  return { x: hit.x + 360, y: hit.z + 675 };
+}
+
+function onResize() {
+  if (!R3D.ready) return;
+  R3D.renderer.setSize(window.innerWidth, window.innerHeight, false);
+  R3D.camera.aspect = window.innerWidth / window.innerHeight;
+  R3D.camera.updateProjectionMatrix();
+}
+
+R3D.init = init;
+R3D.frame = frame;
+R3D.toWorld = toWorld3D;
+R3D.resize = onResize;
+R3D.rebuild = buildWorldMeshes;
+window.addEventListener('resize', onResize);
+
+/* modules run after the classic scripts, so initialise here */
+if (!R3D.ready) {
+  try { init(); } catch (e) { console.warn('3D unavailable, staying 2D', e); }
+}
 
 </script>
 </body>
