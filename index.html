@@ -427,11 +427,24 @@ const pick = arr => arr[(Math.random() * arr.length) | 0];
 const Sound = {
   ctx: null, muted: localStorage.getItem('flock_muted') === '1',
   init() {
-    if (this.ctx) return;
-    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!this.ctx || this.ctx.state === 'closed') {
+      try { this.ctx = new AC(); } catch (e) { this.ctx = null; return; }
+    }
+    this.resume();
+  },
+  /* phones suspend or interrupt the audio context when the page is backgrounded,
+     when a call comes in, or when the screen locks. Without this the context stays
+     suspended and every sound is silent forever, which is what "the sound stopped" is. */
+  resume() {
+    const c = this.ctx;
+    if (!c || c.state === 'closed') return;
+    if (c.state !== 'running') { try { const r = c.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
   },
   tone(freq, dur, type, gain, slideTo) {
     if (this.muted || !this.ctx) return;
+    this.resume();
     const c = this.ctx, t = c.currentTime;
     const o = c.createOscillator(), g = c.createGain();
     o.type = type || 'sine';
@@ -445,6 +458,7 @@ const Sound = {
   },
   noise(dur, gain, hp) {
     if (this.muted || !this.ctx) return;
+    this.resume();
     const c = this.ctx, t = c.currentTime, n = Math.floor(c.sampleRate * dur);
     const buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
@@ -1933,7 +1947,16 @@ $('muteBtn').onclick = () => {
   Sound.muted = !Sound.muted;
   localStorage.setItem('flock_muted', Sound.muted ? '1' : '0');
   $('muteBtn').textContent = Sound.muted ? '✕' : '♪';
+  if (!Sound.muted) Sound.init();
+  toast(Sound.muted ? 'sound off' : 'sound on');
 };
+/* the phone suspends audio when the page is backgrounded, on a call, or on screen
+   lock: wake it again on any touch and whenever we come back to the foreground */
+['pointerdown', 'touchstart', 'keydown'].forEach(ev =>
+  window.addEventListener(ev, () => { Sound.init(); }, { passive: true, capture: true }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) Sound.init(); });
+window.addEventListener('focus', () => Sound.init());
+window.addEventListener('pageshow', () => Sound.init());
 $('muteBtn').textContent = Sound.muted ? '✕' : '♪';
 
 /* ---------------- end screen ---------------- */
@@ -2096,15 +2119,70 @@ $('cooBtn').addEventListener('pointerdown', (e) => {
   if (G.mode !== 'practice' && G.net) G.net.send({ k: 'ev', e: 'spook' });
 });
 
+/* the gun button is a trigger: it fires the instant it is pressed, keeps firing
+   while held, and the gun lowers itself three seconds after the last shot so the
+   sunglasses tell still costs something */
+let gunFireTimer = null, gunLowerTimer = null, gunPointer = null;
+
+function aimTarget() {
+  if (G.view === 'first' && window.R3D && typeof R3D.yaw === 'number') {
+    const a = R3D.yaw;
+    return { x: G.me.x + Math.cos(a) * 420, y: G.me.y + Math.sin(a) * 420 };
+  }
+  if (G.input.active) return { x: G.input.tx, y: G.input.ty };
+  if (G.lastTap && performance.now() - (G.lastTapAt || 0) < 8000) return { x: G.lastTap.x, y: G.lastTap.y };
+  return { x: G.me.x + Math.cos(G.me.dir) * 420, y: G.me.y + Math.sin(G.me.dir) * 420 };
+}
+
+function scheduleGunLower() {
+  if (gunLowerTimer) clearTimeout(gunLowerTimer);
+  gunLowerTimer = setTimeout(() => {
+    gunLowerTimer = null;
+    if (gunFireTimer || !G.me || !G.me.gun) return;
+    G.me.gun = false;
+    $('gunBtn').classList.remove('on');
+    updateHUD();
+  }, 3000);
+}
+
+/* fire at a point: raises the gun if it is down, then shoots */
+function fireNow(tx, ty) {
+  if (!G.me || !G.running || !G.me.alive) return;
+  if (!G.me.gun) {
+    G.me.gun = true;
+    $('gunBtn').classList.add('on');
+    toast('gun up. sunglasses on. you are visible.');
+    updateHUD();
+  }
+  shootAt(tx, ty);
+  scheduleGunLower();
+}
+
+function gunFire() {
+  if (!G.me || !G.running || !G.me.alive) return;
+  const t = aimTarget();
+  fireNow(t.x, t.y);
+}
+
 $('gunBtn').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!G.me || !G.running) return;
-  G.me.gun = !G.me.gun;
-  $('gunBtn').classList.toggle('on', G.me.gun);
+  Sound.init();
   Sound.click();
-  if (G.me.gun) toast('gun up. sunglasses on. you are visible.');
-  updateHUD();
+  gunPointer = e.pointerId;
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+  gunFire();
+  if (!gunFireTimer) gunFireTimer = setInterval(gunFire, 80);
 });
+function stopGun(e) {
+  if (e && gunPointer !== null && e.pointerId !== gunPointer) return;
+  gunPointer = null;
+  if (gunFireTimer) { clearInterval(gunFireTimer); gunFireTimer = null; }
+  scheduleGunLower();
+}
+$('gunBtn').addEventListener('pointerup', stopGun);
+$('gunBtn').addEventListener('pointercancel', stopGun);
+$('gunBtn').addEventListener('lostpointercapture', stopGun);
 
 /* ---------------- movement pad ---------------- */
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
