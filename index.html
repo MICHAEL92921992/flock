@@ -242,10 +242,11 @@ body.mode3d #cv{display:none}
       <button class="big ghost" id="joinBtn">Join a game</button>
       <button class="big ghost" id="practiceBtn">Practice alone</button>
       <button class="big ghost" id="lookBtn">Your pigeon</button>
+      <button class="big ghost" id="inviteBtn">Invite a friend</button>
     </div>
     <div class="howto">
-      <p><b>You are a pigeon with a gun.</b> So is she. Everyone else on this roof is a real pigeon.</p>
-      <p>Peck, wander, look bored. The moment you look like a person, she will see it and shoot you.</p>
+      <p><b>You are a pigeon with a gun.</b> So is whoever you're playing. Everyone else on this roof is a real pigeon.</p>
+      <p>Peck, wander, look bored. The moment you look like a person, they will see it and shoot you.</p>
     </div>
     <div class="credit">an original game for Michael &amp; Feby</div>
   </div>
@@ -281,7 +282,8 @@ body.mode3d #cv{display:none}
   <div id="lobby" class="screen hidden">
     <div class="panelTitle">Your code</div>
     <div class="bigcode" id="bigCode">—</div>
-    <div class="lobbyHint" id="lobbyHint">send this to her</div>
+    <div class="lobbyHint" id="lobbyHint">send this code to a friend</div>
+    <button class="big" id="shareBtn">share the code</button>
     <div class="waiting"><i></i><i></i><i></i></div>
     <button class="link" id="lobbyBack">leave</button>
   </div>
@@ -292,6 +294,7 @@ body.mode3d #cv{display:none}
     <div class="endSub" id="endSub">—</div>
     <div class="endScore" id="endScore">—</div>
     <button class="big" id="nextBtn">next round</button>
+    <button class="big ghost" id="endShare">share this round</button>
     <button class="link" id="endBack">leave</button>
   </div>
 
@@ -1119,7 +1122,7 @@ function handleMsg(m) {
     case 'join':
       if (G.role === 'host' && G.screen === 'lobby') {
         G.peerHere = true;
-        setLobbyHint('she is in. starting…');
+        setLobbyHint('they are in. starting…');
         if (!G._startT) {
           G._startT = setTimeout(() => {
             if (G.screen === 'lobby') { startPlay(); beginOnlineRound(true); }
@@ -1803,11 +1806,79 @@ $('createBtn').onclick = () => {
   Sound.init(); Sound.click();
   const code = newCode();
   $('bigCode').textContent = code;
-  setLobbyHint('send this to her');
+  setLobbyHint('send this code to a friend');
   showScreen('lobby');
   if (G.myName) toast('you are ' + G.myName);
   connectRoom(code, 'host', 'online');
 };
+
+
+/* ---------------- sharing ----------------
+   One tap: the phone's own share sheet where it exists, a copied link where it
+   does not. The room link carries the code, so a friend lands on the join screen
+   with it already filled in. */
+const GAME_URL = 'https://michael92921992.github.io/flock/';
+function roomLink(code) {
+  const c = cleanCode(code || G.code || '');
+  return c.length >= 5 ? GAME_URL + '?join=' + c : GAME_URL;
+}
+function sharePayload(kind) {
+  const code = cleanCode(G.code || '');
+  const shown = code.length >= 5 ? code.slice(0, 3) + '-' + code.slice(3) : '';
+  if (kind === 'room' && shown) {
+    return { title: 'FLOCK',
+      text: 'Play FLOCK with me. Room code ' + shown + ' — open this and it drops you straight in:',
+      url: roomLink(code) };
+  }
+  if (kind === 'result' && G.myWins + G.theirWins > 0) {
+    const line = G.myWins > G.theirWins ? 'I took it ' + G.myWins + '–' + G.theirWins
+               : G.myWins < G.theirWins ? 'I lost ' + G.myWins + '–' + G.theirWins
+               : 'we drew ' + G.myWins + '–' + G.theirWins;
+    return { title: 'FLOCK',
+      text: 'FLOCK: ' + line + ' — two pigeons on a roof, one of them is a person. Your turn' +
+            (shown ? ' (room ' + shown + ')' : '') + ':',
+      url: roomLink(code) };
+  }
+  return { title: 'FLOCK',
+    text: 'FLOCK — two pigeons on a roof, one of them is a person. Peck, wander, blend in, and shoot whoever looks human. Play with me:',
+    url: GAME_URL };
+}
+function copyText(txt) {
+  const done = () => toast('link copied — paste it anywhere');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(done).catch(() => legacyCopy(txt, done));
+  } else legacyCopy(txt, done);
+}
+function legacyCopy(txt, done) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, txt.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (ok) done(); else toast('copy failed');
+  } catch (e) { toast('copy failed'); }
+}
+function shareNow(kind) {
+  Sound.click();
+  const payload = sharePayload(kind);
+  const plain = payload.text + ' ' + payload.url;
+  if (navigator.share) {
+    navigator.share(payload).catch(err => {
+      if (err && err.name === 'AbortError') return;   // he closed the sheet
+      copyText(plain);
+    });
+    return;
+  }
+  copyText(plain);
+}
+if ($('inviteBtn')) $('inviteBtn').onclick = () => { Sound.init(); shareNow('invite'); };
+if ($('shareBtn')) $('shareBtn').onclick = () => { Sound.init(); shareNow('room'); };
+if ($('endShare')) $('endShare').onclick = () => { Sound.init(); shareNow('result'); };
 
 /* ---------------- pigeon customiser ---------------- */
 let lookDraft = null;
@@ -1964,19 +2035,19 @@ function showEndScreen(winner, reason) {
   const matchOver = G.myWins >= 2 || G.theirWins >= 2;
   let title = '', sub = '';
   if (winner === 'me') {
-    title = matchOver ? 'you win' : 'got her';
+    title = matchOver ? 'you win' : 'got them';
     sub = reason === 'kill' ? 'clean shot. nobody else on that roof noticed.' : 'nobody fired. you were the better pigeon.';
   } else if (winner === 'them') {
-    title = matchOver ? 'she wins' : 'got you';
-    sub = reason === 'kill' ? 'she picked you out of the flock.' : 'you twitched more than she did.';
+    title = matchOver ? 'they win' : 'got you';
+    sub = reason === 'kill' ? 'they picked you out of the flock.' : 'you twitched more than they did.';
   } else {
     title = 'nobody';
     sub = 'two very convincing pigeons.';
   }
-  if (matchOver) title = G.myWins >= 2 ? 'you win the match' : 'she wins the match';
+  if (matchOver) title = G.myWins >= 2 ? 'you win the match' : 'they win the match';
   $('endTitle').textContent = title;
   $('endSub').textContent = sub;
-  $('endScore').textContent = (G.myName || 'you') + ' ' + G.myWins + '  —  ' + G.theirWins + ' her';
+  $('endScore').textContent = (G.myName || 'you') + ' ' + G.myWins + '  —  ' + G.theirWins + ' them';
   $('nextBtn').textContent = matchOver ? 'play again' : 'next round';
   setTimeout(() => showScreen('end'), 900);
 }
@@ -2279,6 +2350,17 @@ if (window.R3D && !R3D.ready) {
 }
 requestAnimationFrame(frame);
 showScreen('menu');
+
+/* someone arrived from a shared room link: put them on the join screen with the
+   code filled in, so joining is one tap */
+try {
+  const invited = cleanCode(new URLSearchParams(location.search).get('join') || '');
+  if (invited.length >= 5) {
+    $('codeInput').value = invited.slice(0, 3) + '-' + invited.slice(3);
+    showScreen('join');
+    toast('room ' + invited.slice(0, 3) + '-' + invited.slice(3) + ' — tap join');
+  }
+} catch (e) {}
 
 </script>
 <script type="module">
