@@ -1799,7 +1799,7 @@ function onUp(e) {
   G.input.active = false;
   if (G.screen === 'play' && quick && G.me && G.me.gun) {
     if (G.view === 'first') {
-      const w = crosshairWorld();
+      const w = crosshairWorld() || toWorld(e.clientX, e.clientY);
       if (w) shootAt(w.x, w.y);
     } else {
       const w = toWorld(e.clientX, e.clientY);
@@ -1825,6 +1825,7 @@ function placeXhair() {
 }
 
 function setView(v) {
+  if (v === 'first' && !(window.R3D && R3D.ready)) { toast('first person needs the 3D view'); return; }
   G.view = v === 'first' ? 'first' : 'third';
   const b = $('viewBtn');
   if (b) { b.textContent = G.view === 'first' ? '1st' : '3rd'; b.classList.toggle('on', G.view === 'first'); }
