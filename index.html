@@ -1959,41 +1959,49 @@ function showEndScreen(winner, reason) {
 }
 
 /* ---------------- input ---------------- */
-let down = null;
+/* Every finger is tracked by pointerId, so the movement arrows and the camera
+   drag are genuinely independent: a thumb held on an arrow keeps the pigeon
+   walking while another finger turns the camera. */
+const pointers = new Map();
+function lookPointer() {
+  for (const p of pointers.values()) if (p.role === 'look') return p;
+  return null;
+}
 
 function onDown(e) {
   e.preventDefault();
   Sound.init();
   if (G.screen !== 'play') return;
   if (G.view === 'first' && G.me) {
-    // first person: dragging on the roof looks around, the arrows walk
-    down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0, fp: true,
-             yaw: window.R3D ? R3D.yaw || 0 : 0, pitch: window.R3D ? R3D.pitch || 0 : 0 };
+    // one finger steers the camera; extra fingers on the roof are ignored
+    if (lookPointer()) return;
+    pointers.set(e.pointerId, { role: 'look', x: e.clientX, y: e.clientY,
+                                lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0 });
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
     return;
   }
+  if (pointers.size) return;                      // third person: one steering finger is enough
   const w = toWorld(e.clientX, e.clientY);
   if (!w) return;
-  down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
-  G.input.active = true;
-  G.input.fpDir = null;
+  pointers.set(e.pointerId, { role: 'tp', x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 });
   G.input.tx = w.x; G.input.ty = w.y;
+  G.input.active = true;
   G.lastTap = w;
   G.lastTapAt = performance.now();
   try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
 }
 
 function onMove(e) {
-  if (!down) return;
-  const ddx = e.clientX - down.x, ddy = e.clientY - down.y;
-  const mag = Math.hypot(ddx, ddy);
-  down.moved = Math.max(down.moved, mag);
-  if (down.fp) {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  const mag = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+  p.moved = Math.max(p.moved, mag);
+  if (p.role === 'look') {
     // per-event delta, not the distance from where the finger went down:
-    // a finger fires dozens of move events, so the old cumulative delta
-    // multiplied the turn rate by the number of events (that was the "way too fast")
-    const mx = e.clientX - down.lx, my = e.clientY - down.ly;
-    down.lx = e.clientX; down.ly = e.clientY;
+    // a finger fires dozens of move events, so a cumulative delta multiplied
+    // the turn rate by the event count (that was the "way too fast")
+    const mx = e.clientX - p.lx, my = e.clientY - p.ly;
+    p.lx = e.clientX; p.ly = e.clientY;
     const lvl = sensLevel(), yr = SENS_YAW0 + lvl * SENS_YAW_STEP;
     if (window.R3D && R3D.look) R3D.look(mx * yr, my * yr * SENS_PITCH);
     return;
@@ -2005,20 +2013,23 @@ function onMove(e) {
 }
 
 function onUp(e) {
-  if (!down) return;
-  const quick = performance.now() - down.t < 320 && down.moved < 14;
-  G.input.active = false;
-  G.input.fpDir = null;
-  if (G.screen === 'play' && quick && G.me && G.me.gun) {
-    if (G.view === 'first') {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  pointers.delete(e.pointerId);
+  const quick = performance.now() - p.t < 320 && p.moved < 14;
+  if (p.role === 'look') {
+    // lifting the camera finger must never stop a held arrow
+    if (quick && G.screen === 'play' && G.me && G.me.gun) {
       const a = (window.R3D && typeof R3D.yaw === 'number') ? R3D.yaw : G.me.dir;
       shootAt(G.me.x + Math.cos(a) * 420, G.me.y + Math.sin(a) * 420);
-    } else {
-      const w = toWorld(e.clientX, e.clientY);
-      if (w) shootAt(w.x, w.y);
     }
+    return;
   }
-  down = null;
+  G.input.active = held.size > 0;
+  if (G.screen === 'play' && quick && G.me && G.me.gun) {
+    const w = toWorld(e.clientX, e.clientY);
+    if (w) shootAt(w.x, w.y);
+  }
 }
 
 /* first person: the shot follows the crosshair, not the finger */
@@ -2058,7 +2069,10 @@ function setView(v) {
 }
 window.addEventListener('resize', placeXhair);
 
-function onCancel() { down = null; G.input.active = false; G.input.fpDir = null; }
+function onCancel(e) {
+  if (e && e.pointerId !== undefined) pointers.delete(e.pointerId);
+  if (!pointers.size && !held.size) G.input.active = false;
+}
 
 const PLAY_SURFACES = [document.getElementById('cv'), document.getElementById('cv3d')].filter(Boolean);
 PLAY_SURFACES.forEach(el => {
@@ -2117,12 +2131,23 @@ function applyPad() {
 }
 document.querySelectorAll('.dbtn').forEach(b => {
   const dir = b.dataset.dir;
-  const on = (e) => { e.preventDefault(); held.add(dir); b.classList.add('on'); applyPad(); };
-  const off = (e) => { if (e) e.preventDefault(); held.delete(dir); b.classList.remove('on'); applyPad(); };
+  let pid = null;
+  const on = (e) => {
+    e.preventDefault();
+    if (pid !== null) return;                     // this button already owns a finger
+    pid = e.pointerId;
+    try { b.setPointerCapture(e.pointerId); } catch (err) {}
+    held.add(dir); b.classList.add('on'); applyPad();
+  };
+  const off = (e) => {
+    if (pid !== null && e && e.pointerId !== pid) return;
+    if (e) e.preventDefault();
+    pid = null; held.delete(dir); b.classList.remove('on'); applyPad();
+  };
   b.addEventListener('pointerdown', on);
   b.addEventListener('pointerup', off);
-  b.addEventListener('pointerleave', off);
   b.addEventListener('pointercancel', off);
+  b.addEventListener('lostpointercapture', off);
 });
 
 $('wepBtn').addEventListener('pointerdown', (e) => {
